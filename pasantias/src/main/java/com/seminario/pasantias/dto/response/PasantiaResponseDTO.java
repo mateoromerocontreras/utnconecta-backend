@@ -1,5 +1,6 @@
 package com.seminario.pasantias.dto.response;
 
+import com.seminario.pasantias.dto.response.PasantiaDetalleDTO.CarreraSimpleDTO;
 import com.seminario.pasantias.entity.EstadoPasantia;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -7,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * DTO de respuesta básica para Pasantía.
@@ -113,4 +115,9 @@ public class PasantiaResponseDTO {
      * Beneficios ofrecidos
      */
     private String beneficios;
+
+    /**
+     * Carreras asociadas a la pasantía
+     */
+    private List<CarreraSimpleDTO> carreras;
 }

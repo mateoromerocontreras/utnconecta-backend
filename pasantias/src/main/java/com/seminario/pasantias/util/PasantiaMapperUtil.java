@@ -140,6 +140,20 @@ public class PasantiaMapperUtil {
                 pasantia.getEstado() == EstadoPasantia.PUBLICADA
         );
 
+        // Carreras asociadas
+        if (pasantia.getCarreras() != null && !pasantia.getCarreras().isEmpty()) {
+            List<CarreraSimpleDTO> carrerasDto = pasantia.getCarreras().stream()
+                    .map(carrera -> {
+                        CarreraSimpleDTO cDto = new CarreraSimpleDTO();
+                        cDto.setIdCarrera(carrera.getId());
+                        cDto.setNombre(carrera.getNombre());
+                        cDto.setCodigo(carrera.getNombre());
+                        return cDto;
+                    })
+                    .toList();
+            dto.setCarreras(carrerasDto);
+        }
+
         return dto;
     }
 
@@ -241,6 +255,20 @@ public class PasantiaMapperUtil {
         dto.setAceptaPostulaciones(
                 pasantia.getEstado() == EstadoPasantia.PUBLICADA
         );
+
+        // Carreras asociadas
+        if (pasantia.getCarreras() != null && !pasantia.getCarreras().isEmpty()) {
+            List<CarreraSimpleDTO> carrerasDto = pasantia.getCarreras().stream()
+                    .map(carrera -> {
+                        CarreraSimpleDTO cDto = new CarreraSimpleDTO();
+                        cDto.setIdCarrera(carrera.getId());
+                        cDto.setNombre(carrera.getNombre());
+                        cDto.setCodigo(carrera.getNombre());
+                        return cDto;
+                    })
+                    .toList();
+            dto.setCarreras(carrerasDto);
+        }
 
         return dto;
     }

@@ -60,7 +60,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/usuarios/registrarUsuario").permitAll()
                 .requestMatchers("/estudiantes/crearEstudiante").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/notificaciones/**").permitAll()
+                .requestMatchers("/notificaciones/**").authenticated()
+                .requestMatchers("/reportes/**").hasRole(ROLE_ADMIN)
                 // Endpoints de usuarios: solo administradores (después de los públicos)
                 .requestMatchers("/usuarios/**").hasRole(ROLE_ADMIN)
                 // Endpoints de empresas: GET público, resto protegido
@@ -92,7 +93,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 //POSTULACIONES ADMINISTRADOR O ESTUDIANTES
                 .requestMatchers("/postulaciones/registrarPostulacion").hasAnyRole(ROLE_ADMIN, ROLE_ESTUDIANTE)
-                .requestMatchers("/postulaciones/consultarPostulaciones").hasAnyRole(ROLE_ADMIN, ROLE_ESTUDIANTE)
+                .requestMatchers("/postulaciones/consultarPostulaciones").hasRole(ROLE_ADMIN)
                 // Cualquier otra solicitud requiere autenticación
                 .requestMatchers("/cvs/**").hasAnyRole(ROLE_ADMIN, ROLE_ESTUDIANTE)
                 .anyRequest().authenticated()

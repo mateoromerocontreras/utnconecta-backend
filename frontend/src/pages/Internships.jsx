@@ -71,6 +71,7 @@ export default function Internships() {
 
   const isAdmin = user?.rol === "ADMINISTRADOR";
   const isEmpresa = user?.rol === "EMPRESA";
+  const [onlyMine, setOnlyMine] = useState(false);
 
   // Obtener el ID de empresa del usuario autenticado (si es EMPRESA)
   useEffect(() => {
@@ -107,16 +108,22 @@ export default function Internships() {
     loadEmpresaId();
   }, [isEmpresa, user]);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
-      const res = await fetch(`${API}/pasantias/publicadas`, {
-        headers: { 
-          Accept: "application/json;charset=UTF-8",
-          "Content-Type": "application/json;charset=UTF-8"
-        }
-      });
+      const token = getStoredItem("authToken");
+      const useMisPasantias = isEmpresa && onlyMine && token;
+      const url = useMisPasantias ? `${API}/pasantias/misPasantias` : `${API}/pasantias/publicadas`;
+      const headers = {
+        Accept: "application/json;charset=UTF-8",
+        "Content-Type": "application/json;charset=UTF-8"
+      };
+      if (useMisPasantias) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const res = await fetch(url, { headers });
       
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       
@@ -125,7 +132,16 @@ export default function Internships() {
       const data = JSON.parse(text);
       
       // Mapear los datos del backend al formato esperado por el frontend
-      const mappedData = Array.isArray(data) ? data.map((p) => {
+      const rawList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.data)
+          ? data.data
+          : [];
+      const visibleList = (!user || user?.rol === "ESTUDIANTE")
+        ? rawList.filter((p) => p.estado === "PUBLICADA" && p.aceptaPostulaciones !== false)
+        : rawList;
+
+      const mappedData = visibleList.map((p) => {
         const carreras = (() => {
           const fromArray = Array.isArray(p.carreras)
             ? p.carreras.map((c) => c?.nombre || c).filter(Boolean)
@@ -150,7 +166,7 @@ export default function Internships() {
           aceptaPostulaciones: p.aceptaPostulaciones,
           diasRestantes: p.diasRestantes
         };
-      }) : [];
+      });
       
       setJobs(mappedData);
     } catch (err) {
@@ -159,11 +175,11 @@ export default function Internships() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [isEmpresa, onlyMine, user]);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
 
   // Prefill filters from query params (e.g. searches from Home)
@@ -372,17 +388,28 @@ export default function Internships() {
         </header>
         <FilterBar
           actions={
-            <button
-              type="button"
-              className={`btn btn-outline sm clean-btn ${!hasActiveFilters ? "is-disabled" : ""}`}
-              onClick={() => {
-                if (!hasActiveFilters) return;
-                handleResetFilters();
-              }}
-              aria-disabled={!hasActiveFilters}
-            >
-              Limpiar
-            </button>
+            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+              {isEmpresa && (
+                <button
+                  type="button"
+                  className={`btn sm ${onlyMine ? "btn-primary" : "btn-outline"}`}
+                  onClick={() => setOnlyMine((prev) => !prev)}
+                >
+                  {onlyMine ? "✓ Mis pasantías" : "Mis pasantías"}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`btn btn-outline sm clean-btn ${!hasActiveFilters ? "is-disabled" : ""}`}
+                onClick={() => {
+                  if (!hasActiveFilters) return;
+                  handleResetFilters();
+                }}
+                aria-disabled={!hasActiveFilters}
+              >
+                Limpiar
+              </button>
+            </div>
           }
         >
           <form
@@ -451,7 +478,27 @@ export default function Internships() {
                     <article key={j.id} className="job-card">
                     <header>
                       <h3>{j.titulo}</h3>
-                      <span className="badge">{j.modalidad}</span>
+                      <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }}>
+                        {user?.rol === "ESTUDIANTE" && appliedIds.has(j.id) && (
+                          <span
+                            className="badge"
+                            style={{
+                              backgroundColor: "#dcfce7",
+                              color: "#15803d",
+                              border: "1px solid #86efac",
+                              fontWeight: 600
+                            }}
+                          >
+                            ✓ Postulado
+                          </span>
+                        )}
+                        {(isAdmin || isEmpresa) && j.estado && (
+                          <span className="badge" style={{ opacity: 0.85 }}>
+                            {j.estado.replaceAll("_", " ")}
+                          </span>
+                        )}
+                        <span className="badge">{j.modalidad}</span>
+                      </div>
                     </header>
                     <p className="meta">
                       {j.empresa} · {j.ciudad} · {j.carreraLabel || "Varias"}

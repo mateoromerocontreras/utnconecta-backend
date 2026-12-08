@@ -224,6 +224,19 @@ export default function RegistrarPasantia() {
       setMessageType("error");
       return;
     }
+    const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      .toISOString()
+      .split("T")[0];
+    if (form.fechaPublicacion < todayStr) {
+      setMessage("⚠️ La fecha de publicación no puede ser anterior a hoy.");
+      setMessageType("error");
+      return;
+    }
+    if (form.fechaCaducidad <= form.fechaPublicacion) {
+      setMessage("⚠️ La fecha de caducidad debe ser posterior a la fecha de publicación.");
+      setMessageType("error");
+      return;
+    }
     if (form.idsCarreras.length === 0) {
       setMessage("⚠️ Debes seleccionar al menos una carrera.");
       setMessageType("error");
@@ -446,6 +459,7 @@ export default function RegistrarPasantia() {
               id="fechaPublicacion"
               name="fechaPublicacion"
               value={form.fechaPublicacion}
+              min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0]}
               onChange={onChange}
               required
             />
@@ -458,6 +472,7 @@ export default function RegistrarPasantia() {
               id="fechaCaducidad"
               name="fechaCaducidad"
               value={form.fechaCaducidad}
+              min={form.fechaPublicacion || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0]}
               onChange={onChange}
               required
             />

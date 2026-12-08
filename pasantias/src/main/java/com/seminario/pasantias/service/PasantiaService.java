@@ -71,13 +71,24 @@ public class PasantiaService {
         }
 
         // Validar fechas
-        if (request.getFechaCaducidad() != null && request.getFechaCaducidad().isBefore(LocalDate.now())) {
-            throw new IllegalArgumentException("La fecha de caducidad no puede ser anterior a hoy");
+        LocalDate hoy = LocalDate.now();
+        LocalDate fechaPublicacion = request.getFechaPublicacion() != null
+                ? request.getFechaPublicacion()
+                : hoy;
+
+        if (fechaPublicacion.isBefore(hoy)) {
+            throw new IllegalArgumentException("La fecha de publicación no puede ser anterior a hoy");
+        }
+        if (request.getFechaCaducidad() == null) {
+            throw new IllegalArgumentException("La fecha de caducidad es obligatoria");
+        }
+        if (!request.getFechaCaducidad().isAfter(fechaPublicacion)) {
+            throw new IllegalArgumentException("La fecha de caducidad debe ser posterior a la fecha de publicación");
         }
 
         // Convertir DTO a Entity
         Pasantia pasantia = mapperUtil.requestDtoToEntity(request);
-        pasantia.setFechaPublicacion(LocalDate.now());
+        pasantia.setFechaPublicacion(fechaPublicacion);
         // Las pasantías se publican directamente al crearlas
         pasantia.setEstado(EstadoPasantia.PUBLICADA);
 

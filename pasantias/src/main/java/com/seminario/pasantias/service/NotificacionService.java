@@ -37,6 +37,10 @@ public class NotificacionService {
         notificacionMapper.markAsRead(idNotificacion);
     }
 
+    public Notificacion obtenerPorId(Integer idNotificacion) {
+        return notificacionMapper.findById(idNotificacion);
+    }
+
     public void marcarTodasComoLeidas(Integer idUsuario) {
         notificacionMapper.markAllAsRead(idUsuario);
     }

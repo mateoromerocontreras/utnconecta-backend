@@ -394,7 +394,11 @@ export default function RegistrarUsuario() {
             </button>
             <button 
               className={`tab ${activeTab === "registrar" ? "active" : ""}`}
-              onClick={() => setActiveTab("registrar")}
+              onClick={() => {
+                setFormData({ username: "", email: "", password: "", rol: "" });
+                setErrors({});
+                setActiveTab("registrar");
+              }}
             >
               Registrar usuario
             </button>
@@ -492,7 +496,7 @@ export default function RegistrarUsuario() {
           {/* Contenido de Registrar usuario */}
           {activeTab === "registrar" && (
             <div className="tab-content">
-              <form className="user-form" onSubmit={handleSubmit}>
+              <form className="user-form" onSubmit={handleSubmit} autoComplete="off">
                 <div className="form-group">
                   <label htmlFor="username" className="form-label">
                     Username *
@@ -500,11 +504,12 @@ export default function RegistrarUsuario() {
                   <input
                     type="text"
                     id="username"
-                    name="username"
+                    name="new-user-username"
                     className={`form-input ${errors.username ? 'error' : ''}`}
                     value={formData.username}
-                    onChange={handleInputChange}
+                    onChange={(e) => handleInputChange({ target: { name: "username", value: e.target.value } })}
                     placeholder="Ingrese el username"
+                    autoComplete="off"
                     disabled={loading}
                   />
                   {errors.username && <span className="error-text">{errors.username}</span>}
@@ -517,11 +522,12 @@ export default function RegistrarUsuario() {
                   <input
                     type="email"
                     id="email"
-                    name="email"
+                    name="new-user-email"
                     className={`form-input ${errors.email ? 'error' : ''}`}
                     value={formData.email}
-                    onChange={handleInputChange}
+                    onChange={(e) => handleInputChange({ target: { name: "email", value: e.target.value } })}
                     placeholder="usuario@ejemplo.com"
+                    autoComplete="off"
                     disabled={loading}
                   />
                   {errors.email && <span className="error-text">{errors.email}</span>}
@@ -534,11 +540,12 @@ export default function RegistrarUsuario() {
                   <input
                     type="password"
                     id="password"
-                    name="password"
+                    name="new-user-password"
                     className={`form-input ${errors.password ? 'error' : ''}`}
                     value={formData.password}
-                    onChange={handleInputChange}
+                    onChange={(e) => handleInputChange({ target: { name: "password", value: e.target.value } })}
                     placeholder="Mínimo 8 caracteres, 1 minúscula, 1 número"
+                    autoComplete="new-password"
                     disabled={loading}
                   />
                   {errors.password && <span className="error-text">{errors.password}</span>}
