@@ -50,10 +50,10 @@
             e.email AS estudiante_email
         FROM Postulacion po
         LEFT JOIN Pasantia pa ON po.id_pasantia = pa.id_pasantia
-        LEFT JOIN Estudiante e ON po.id_estudiante = e.id_estudiante
+        LEFT JOIN Estudiante e ON po.estudiante_id = e.id_estudiante
         <where>
             <if test="idEstudiante != null">
-                AND po.id_estudiante = #{idEstudiante}
+                AND po.estudiante_id = #{idEstudiante}
             </if>
             <if test="idPasantia != null">
                 AND po.id_pasantia = #{idPasantia}
@@ -82,7 +82,7 @@
                 ORDER BY po.estado
             </when>
             <otherwise>
-                ORDER BY po.fecha_postulacion DESC
+                ORDER BY po.fecha_postulacion
             </otherwise>
         </choose>
         <if test="direccion != null and direccion == 'ASC'">
@@ -92,7 +92,8 @@
             DESC
         </if>
         <if test="pagina != null and tamanio != null">
-            LIMIT #{tamanio} OFFSET #{pagina}
+            <bind name="offset" value="pagina * tamanio"/>
+            LIMIT #{tamanio} OFFSET #{offset}
         </if>
     </select>
 
@@ -104,7 +105,7 @@
         LEFT JOIN Pasantia pa ON po.id_pasantia = pa.id_pasantia
         <where>
             <if test="idEstudiante != null">
-                AND po.id_estudiante = #{idEstudiante}
+                AND po.estudiante_id = #{idEstudiante}
             </if>
             <if test="idPasantia != null">
                 AND po.id_pasantia = #{idPasantia}

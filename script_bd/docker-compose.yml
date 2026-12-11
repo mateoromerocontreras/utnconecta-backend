@@ -40,6 +40,8 @@ services:
        JWT_SECRET: ${JWT_SECRET:-myVerySecretKeyForJWTTokenGenerationThatShouldBeLongEnoughAndSecure123456789}
        JWT_EXPIRATION: ${JWT_EXPIRATION:-3600}
        SPRING_APPLICATION_NAME: pasantias
+       SPRING_MAIL_HOST: mailpit
+       SPRING_MAIL_PORT: 1025
      depends_on:
        db:
          condition: service_healthy

@@ -102,11 +102,11 @@ public class UsuarioController {
                 return response;
             }
             
-            // Validación de contraseña si se proporciona (8 caracteres, 1 minúscula, 1 mayúscula, 1 número)
+            // Validación de contraseña si se proporciona (al menos 8 caracteres, 1 minúscula y 1 número)
             if (request.getPassword() != null && !request.getPassword().isEmpty() &&
-                !request.getPassword().matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$")) {
+                !request.getPassword().matches("^(?=.*[a-z])(?=.*\\d).{8,}$")) {
                 response.setCode(-1);
-                response.setMessage("La contraseña debe tener al menos 8 caracteres, 1 minúscula, 1 mayúscula y 1 número");
+                response.setMessage("La contraseña debe tener al menos 8 caracteres, una letra minúscula y un número");
                 return response;
             }
             

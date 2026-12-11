@@ -368,11 +368,18 @@ public interface PasantiaMapper {
             p.fecha_caducidad AS fechaCaducidad,
             p.estado,
             p.email_contacto AS emailContacto,
-            p.id_empresa AS idEmpresa
+            p.conocimientos,
+            p.otros_requisitos AS otrosRequisitos,
+            p.beneficios,
+            p.id_empresa AS idEmpresa,
+            e.nombre AS nombreEmpresa,
+            e.id_usuario AS idUsuarioEmpresa
         FROM Pasantia p
+        LEFT JOIN Empresa e ON p.id_empresa = e.id_empresa
         WHERE p.id_empresa = #{empresaId}
         ORDER BY p.fecha_publicacion DESC
     """)
+    @ResultMap("pasantiaResult")
     List<Pasantia> findByEmpresaId(@Param("empresaId") Integer empresaId);
     
     /**
@@ -391,12 +398,19 @@ public interface PasantiaMapper {
             p.fecha_caducidad AS fechaCaducidad,
             p.estado,
             p.email_contacto AS emailContacto,
-            p.id_empresa AS idEmpresa
+            p.conocimientos,
+            p.otros_requisitos AS otrosRequisitos,
+            p.beneficios,
+            p.id_empresa AS idEmpresa,
+            e.nombre AS nombreEmpresa,
+            e.id_usuario AS idUsuarioEmpresa
         FROM Pasantia p
+        LEFT JOIN Empresa e ON p.id_empresa = e.id_empresa
         INNER JOIN Pasantia_Carrera pc ON p.id_pasantia = pc.id_pasantia
         WHERE pc.id_carrera = #{carreraId}
         ORDER BY p.fecha_publicacion DESC
     """)
+    @ResultMap("pasantiaResult")
     List<Pasantia> findByCarreraId(@Param("carreraId") Integer carreraId);
     
     /**
@@ -415,6 +429,9 @@ public interface PasantiaMapper {
             p.fecha_caducidad AS fechaCaducidad,
             p.estado,
             p.email_contacto AS emailContacto,
+            p.conocimientos,
+            p.otros_requisitos AS otrosRequisitos,
+            p.beneficios,
             p.id_empresa AS idEmpresa,
             e.nombre AS nombreEmpresa,
             e.id_usuario AS idUsuarioEmpresa

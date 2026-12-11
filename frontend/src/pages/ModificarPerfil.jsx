@@ -235,6 +235,7 @@ export default function ModificarPerfil() {
             localStorage.removeItem("userInfo");
             sessionStorage.removeItem("authToken");
             sessionStorage.removeItem("userInfo");
+            window.dispatchEvent(new Event("auth-change"));
             navigate("/login", { replace: true });
           }, 2000);
         }

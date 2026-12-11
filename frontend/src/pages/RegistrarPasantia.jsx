@@ -97,7 +97,9 @@ export default function RegistrarPasantia() {
         }
 
         setEmpresaId(miEmpresa.idEmpresa);
-        setForm(f => ({ ...f, emailContacto: miEmpresa.email || "" }));
+        if (!isEditMode) {
+          setForm(f => ({ ...f, emailContacto: f.emailContacto || miEmpresa.email || "" }));
+        }
         
       } catch (err) {
         console.error(err);
@@ -109,7 +111,7 @@ export default function RegistrarPasantia() {
     };
 
     fetchEmpresaDelUsuario();
-  }, [id, navigate]);
+  }, [id, isEditMode, navigate]);
 
   // Si es modo edición, buscar pasantía
   useEffect(() => {
@@ -227,7 +229,7 @@ export default function RegistrarPasantia() {
     const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
       .toISOString()
       .split("T")[0];
-    if (form.fechaPublicacion < todayStr) {
+    if (!isEditMode && form.fechaPublicacion < todayStr) {
       setMessage("⚠️ La fecha de publicación no puede ser anterior a hoy.");
       setMessageType("error");
       return;
@@ -343,7 +345,7 @@ export default function RegistrarPasantia() {
 
   if (loading || fetchingPasantia) {
     return (
-      <section className="pasantia-hero" style={{ backgroundImage: "url('/i.jpg')" }}>
+      <section className="pasantia-hero">
         <div className="pasantia-card">
           <p className="loading-message">Cargando información...</p>
         </div>
@@ -353,7 +355,7 @@ export default function RegistrarPasantia() {
 
   if (!empresaId) {
     return (
-      <section className="pasantia-hero" style={{ backgroundImage: "url('/i.jpg')" }}>
+      <section className="pasantia-hero">
         <div className="pasantia-card">
           {message && (
             <div className={`alert alert-${messageType}`} role="alert">
@@ -364,7 +366,7 @@ export default function RegistrarPasantia() {
             <button
               type="button"
               className="btn cancelar"
-              onClick={() => (window.location.href = "/")}
+              onClick={() => navigate("/")}
             >
               Volver al inicio
             </button>
@@ -377,8 +379,7 @@ export default function RegistrarPasantia() {
   return (
     <section
       className="pasantia-hero"
-      style={{ backgroundImage: "url('/i.jpg')" }}
-      aria-label="Fondo oficinas"
+      aria-label="Formulario de pasantía"
     >
       <div className="pasantia-card">
         <h2 className="pasantia-title">
@@ -459,7 +460,7 @@ export default function RegistrarPasantia() {
               id="fechaPublicacion"
               name="fechaPublicacion"
               value={form.fechaPublicacion}
-              min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0]}
+              min={isEditMode ? undefined : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0]}
               onChange={onChange}
               required
             />

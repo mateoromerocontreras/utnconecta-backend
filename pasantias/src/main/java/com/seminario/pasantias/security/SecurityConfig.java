@@ -56,13 +56,13 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Endpoints públicos
                 .requestMatchers("/error").permitAll()
+                .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
                 .requestMatchers("/auth/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/usuarios/registrarUsuario").permitAll()
                 .requestMatchers("/estudiantes/crearEstudiante").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/notificaciones/**").authenticated()
                 .requestMatchers("/reportes/**").hasRole(ROLE_ADMIN)
-                // Endpoints de usuarios: solo administradores (después de los públicos)
+                // Endpoints de usuarios: solo administradores
                 .requestMatchers("/usuarios/**").hasRole(ROLE_ADMIN)
                 // Endpoints de empresas: GET público, resto protegido
                 .requestMatchers(HttpMethod.GET, "/empresas", "/empresas/consultarEmpresas").permitAll()
@@ -77,6 +77,7 @@ public class SecurityConfig {
                 .requestMatchers("/carreras/**").hasRole(ROLE_ADMIN)
                 .requestMatchers("/roles/**").hasRole(ROLE_ADMIN)
                 // Estudiantes endpoints
+                .requestMatchers(HttpMethod.GET, "/estudiantes/getEstudiantes").hasRole(ROLE_ADMIN)
                 .requestMatchers("/estudiantes/**").hasAnyRole(ROLE_ADMIN, ROLE_ESTUDIANTE)
                 // Pasantías endpoints: buscar y ver públicas es público, resto se controla con @PreAuthorize
                 .requestMatchers(HttpMethod.GET, "/api/pasantias/publicadas").permitAll()
@@ -94,7 +95,8 @@ public class SecurityConfig {
                 //POSTULACIONES ADMINISTRADOR O ESTUDIANTES
                 .requestMatchers("/postulaciones/registrarPostulacion").hasAnyRole(ROLE_ADMIN, ROLE_ESTUDIANTE)
                 .requestMatchers("/postulaciones/consultarPostulaciones").hasRole(ROLE_ADMIN)
-                // Cualquier otra solicitud requiere autenticación
+                // CVs: descarga permitida también para EMPRESA (con validación de ownership en controller)
+                .requestMatchers(HttpMethod.GET, "/cvs/descargarCV/**").hasAnyRole(ROLE_ADMIN, ROLE_ESTUDIANTE, ROLE_EMPRESA)
                 .requestMatchers("/cvs/**").hasAnyRole(ROLE_ADMIN, ROLE_ESTUDIANTE)
                 .anyRequest().authenticated()
             )

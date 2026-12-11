@@ -89,6 +89,10 @@ public class PasantiaController {
         try {
             // Obtener los detalles completos de la pasantía
             PasantiaDetalleDTO pasantia = pasantiaService.obtenerPasantiaPorId(id);
+            // Proteger privacidad de postulantes: solo ADMINISTRADOR o la EMPRESA dueña ven la lista
+            if (!puedeVerPostulantesDePasantia(pasantia)) {
+                pasantia.setPostulaciones(java.util.Collections.emptyList());
+            }
             return ResponseEntity.ok()
                     .header(HEADER_CONTENT_TYPE, CONTENT_TYPE_JSON_UTF8)
                     .body(pasantia);
@@ -212,13 +216,10 @@ public class PasantiaController {
      */
     @PutMapping("/{id}/finalizar")
     @SecurityRequirement(name = "Bearer Authentication")
-    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'EMPRESA')")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<Map<String, Object>> finalizarPasantia(@PathVariable Integer id) {
         try {
-            // Validar permisos: admin puede finalizar cualquiera, empresa solo las suyas
-            if (!securityService.esAdministrador()) {
-                securityService.validarPermisoModificarPasantia(id);
-            }
+            securityService.validarEsAdministrador();
             
             // Crear DTO para actualizar estado a FINALIZADA
             ActualizarEstadoPasantiaDTO estadoDTO = new ActualizarEstadoPasantiaDTO();
@@ -286,5 +287,20 @@ public class PasantiaController {
             errorResponse.put(KEY_DATA, null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
+    }
+
+    private boolean puedeVerPostulantesDePasantia(PasantiaDetalleDTO pasantia) {
+        try {
+            if (securityService.esAdministrador()) {
+                return true;
+            }
+            if (securityService.esEmpresa() && pasantia.getEmpresa() != null) {
+                var empresa = securityService.getEmpresaDelUsuario();
+                return empresa != null && empresa.getIdEmpresa().equals(pasantia.getEmpresa().getIdEmpresa());
+            }
+        } catch (Exception ignored) {
+            // Usuario anónimo o sin empresa asignada
+        }
+        return false;
     }
 }

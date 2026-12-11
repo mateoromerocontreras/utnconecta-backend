@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "../styles/registrar-empresa.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/, "");
@@ -10,6 +11,15 @@ function getStoredItem(key) {
 }
 
 export default function RegistrarEmpresa() {
+  const navigate = useNavigate();
+  const rawUser = getStoredItem("userInfo");
+  let currentUser = null;
+  try {
+    currentUser = rawUser ? JSON.parse(rawUser) : null;
+  } catch {
+    currentUser = null;
+  }
+  const canRegisterEmpresa = currentUser?.rol === "ADMINISTRADOR" || currentUser?.rol === "EMPRESA";
   const [form, setForm] = useState({
     nombre: "",
     razonSocial: "",
@@ -110,7 +120,9 @@ export default function RegistrarEmpresa() {
         body: JSON.stringify(payload)
       });
 
-      if (res.ok) {
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data?.code === 0) {
         setMessage("✅ ¡Empresa registrada con éxito!");
         setMessageType("success");
         setForm({ 
@@ -133,16 +145,17 @@ export default function RegistrarEmpresa() {
           setMessage("");
           setMessageType("");
         }, 2000);
+      } else if (res.ok && data?.code === -1) {
+        setMessage(`⚠️ ${data.message || "No se pudo registrar la empresa."}`);
+        setMessageType("error");
       } else if (res.status === 400) {
-        const err = await res.text();
-        setMessage(`⚠️ Datos inválidos. ${err || "Revisá el formulario."}`);
+        setMessage(`⚠️ Datos inválidos. ${data?.message || "Revisá el formulario."}`);
         setMessageType("error");
       } else if (res.status === 401 || res.status === 403) {
-        setMessage("❌ Credenciales inválidas. Vuelve a intentarlo.");
+        setMessage("❌ No tienes permisos para registrar empresas.");
         setMessageType("error");
       } else {
-        const err = await res.text();
-        setMessage(`⚠️ Error inesperado. ${err || "Intentá más tarde."}`);
+        setMessage(`⚠️ Error inesperado. ${data?.message || "Intentá más tarde."}`);
         setMessageType("error");
       }
     } catch (err) {
@@ -154,11 +167,26 @@ export default function RegistrarEmpresa() {
     }
   };
 
+  if (!canRegisterEmpresa) {
+    return (
+      <section className="empresa-hero" aria-label="Acceso restringido">
+        <div className="empresa-card" style={{ textAlign: "center" }}>
+          <h2 className="empresa-title">Acceso restringido</h2>
+          <p>Solo administradores o cuentas de empresa pueden registrar una empresa.</p>
+          <div className="empresa-actions">
+            <button type="button" className="btn cancelar" onClick={() => navigate("/")}>
+              Volver al inicio
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       className="empresa-hero"
-      style={{ backgroundImage: "url('/i.jpg')" }}
-      aria-label="Fondo oficinas"
+      aria-label="Registrar empresa"
     >
       <div className="empresa-card">
         <h2 className="empresa-title">

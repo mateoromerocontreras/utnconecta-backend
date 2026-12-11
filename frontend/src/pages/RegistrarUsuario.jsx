@@ -33,24 +33,6 @@ export default function RegistrarUsuario() {
   const userInfo = storedUserInfo ? JSON.parse(storedUserInfo) : {};
   const isAdmin = userInfo.rol === "ADMINISTRADOR";
 
-  // Si no es administrador, mostrar mensaje de acceso denegado
-  if (!isAdmin) {
-    return (
-      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
-        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
-        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
-          No tienes permisos para acceder a esta sección. Solo los administradores pueden gestionar usuarios.
-        </p>
-        <button 
-          className="btn btn-primary"
-          onClick={() => window.location.href = "/"}
-        >
-          Volver al Inicio
-        </button>
-      </div>
-    );
-  }
-
   // Estados para las diferentes vistas
   const [activeTab, setActiveTab] = useState("consultar"); // consultar, registrar, modificar
   
@@ -99,10 +81,10 @@ export default function RegistrarUsuario() {
 
   // Cargar usuarios al montar el componente
   useEffect(() => {
-    if (activeTab === "consultar") {
+    if (isAdmin && activeTab === "consultar") {
       loadUsuarios();
     }
-  }, [activeTab]);
+  }, [isAdmin, activeTab]);
 
   // Función para cargar todos los usuarios
   const loadUsuarios = async (nombre = "") => {
@@ -364,6 +346,23 @@ export default function RegistrarUsuario() {
   const cancelDelete = () => {
     setConfirmDelete({ open: false, user: null, loading: false });
   };
+
+  if (!isAdmin) {
+    return (
+      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
+        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
+        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
+          No tienes permisos para acceder a esta sección. Solo los administradores pueden gestionar usuarios.
+        </p>
+        <button 
+          className="btn btn-primary"
+          onClick={() => window.location.href = "/"}
+        >
+          Volver al Inicio
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section className="registrar-usuario-page">
@@ -698,7 +697,7 @@ export default function RegistrarUsuario() {
             <h3>Confirmar Eliminación</h3>
             <p>
               ¿Está seguro que desea eliminar al usuario{' '}
-              <strong>{confirmDelete.user?.nombre} {confirmDelete.user?.apellido}</strong>?
+              <strong>{confirmDelete.user?.username || confirmDelete.user?.email}</strong>?
             </p>
             <p className="warning-text">Esta acción no se puede deshacer.</p>
             <div className="modal-actions">

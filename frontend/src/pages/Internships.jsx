@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import FilterBar from "../components/FilterBar.jsx";
 import "../styles/pasantias.css";
 
@@ -39,7 +39,6 @@ export default function Internships() {
   const [finalizing, setFinalizing] = useState(new Set());
   const [careers, setCareers] = useState([]);
   const [appliedIds, setAppliedIds] = useState(new Set());
-  const [empresaId, setEmpresaId] = useState(null);
 
   const readUserFromStorage = useCallback(() => {
     const token = getStoredItem("authToken");
@@ -73,53 +72,22 @@ export default function Internships() {
   const isEmpresa = user?.rol === "EMPRESA";
   const [onlyMine, setOnlyMine] = useState(false);
 
-  // Obtener el ID de empresa del usuario autenticado (si es EMPRESA)
-  useEffect(() => {
-    async function loadEmpresaId() {
-      if (!isEmpresa) {
-        setEmpresaId(null);
-        return;
-      }
-
-      const token = getStoredItem("authToken");
-      if (!token) return;
-
-      try {
-        const empresasRes = await fetch(`${API}/empresas/consultarEmpresas`, {
-          headers: { "Authorization": `Bearer ${token}` }
-        });
-
-        if (!empresasRes.ok) return;
-
-        const empresas = await empresasRes.json();
-        const miEmpresa = empresas.find(e =>
-          e.email && user?.email &&
-          e.email.toLowerCase() === user.email.toLowerCase()
-        );
-
-        if (miEmpresa) {
-          setEmpresaId(miEmpresa.idEmpresa);
-        }
-      } catch (err) {
-        console.error("Error al obtener empresa:", err);
-      }
-    }
-
-    loadEmpresaId();
-  }, [isEmpresa, user]);
-
   const load = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
       const token = getStoredItem("authToken");
       const useMisPasantias = isEmpresa && onlyMine && token;
-      const url = useMisPasantias ? `${API}/pasantias/misPasantias` : `${API}/pasantias/publicadas`;
+      const url = useMisPasantias
+        ? `${API}/pasantias/misPasantias`
+        : isAdmin
+          ? `${API}/pasantias`
+          : `${API}/pasantias/publicadas`;
       const headers = {
         Accept: "application/json;charset=UTF-8",
         "Content-Type": "application/json;charset=UTF-8"
       };
-      if (useMisPasantias) {
+      if (token && (useMisPasantias || isAdmin)) {
         headers.Authorization = `Bearer ${token}`;
       }
 
@@ -175,7 +143,7 @@ export default function Internships() {
     } finally {
       setLoading(false);
     }
-  }, [isEmpresa, onlyMine, user]);
+  }, [isAdmin, isEmpresa, onlyMine, user]);
 
   useEffect(() => {
     load();
@@ -224,7 +192,13 @@ export default function Internships() {
         const filterLower = filters.carrera.toLowerCase();
         return carreras.some((c) => String(c).toLowerCase() === filterLower);
       })();
-      const byModalidad = !filters.modalidad || j.modalidad === filters.modalidad;
+      const normalizeMod = (m) =>
+        String(m || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/^remota$/, "remoto");
+      const byModalidad = !filters.modalidad || normalizeMod(j.modalidad) === normalizeMod(filters.modalidad);
       return byTexto && byCarrera && byModalidad;
     });
   }, [jobs, filters]);
@@ -233,7 +207,7 @@ export default function Internships() {
     filters.texto.trim() || filters.carrera || filters.modalidad
   );
 
-  // Verificar pasantías ya postuladas por el estudiante autenticado
+  // Verificar pasantías ya postuladas por el estudiante autenticado (una sola llamada)
   useEffect(() => {
     async function loadApplied() {
       if (!user || user.rol !== "ESTUDIANTE") {
@@ -247,38 +221,26 @@ export default function Internships() {
         return;
       }
 
-      const ids = jobs.map((j) => j.id).filter(Boolean);
-      if (ids.length === 0) {
-        setAppliedIds(new Set());
-        return;
-      }
-
-      const headers = {
-        Accept: "application/json;charset=UTF-8",
-        "Content-Type": "application/json;charset=UTF-8",
-        Authorization: `Bearer ${token}`,
-      };
-
-      const applied = new Set();
-      await Promise.all(ids.map(async (pasantiaId) => {
-        try {
-          const res = await fetch(`${API}/postulaciones/porPasantia/${pasantiaId}`, { headers });
-          if (!res.ok) return;
-          const text = await res.text();
-          const data = JSON.parse(text);
-          if (data?.codigo === 0 && data.data) {
-            applied.add(pasantiaId);
+      try {
+        const res = await fetch(`${API}/postulaciones/misPostulaciones`, {
+          headers: {
+            Accept: "application/json;charset=UTF-8",
+            "Content-Type": "application/json;charset=UTF-8",
+            Authorization: `Bearer ${token}`,
           }
-        } catch (err) {
-          console.error("Error al verificar postulación del usuario:", err);
-        }
-      }));
-
-      setAppliedIds(applied);
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = Array.isArray(data?.data) ? data.data : [];
+        const applied = new Set(list.map((p) => p.idPasantia).filter(Boolean));
+        setAppliedIds(applied);
+      } catch (err) {
+        console.error("Error al verificar postulaciones del usuario:", err);
+      }
     }
 
     loadApplied();
-  }, [user, jobs]);
+  }, [user]);
 
   function handleFiltersChange(event) {
     const { name, value } = event.target;
@@ -303,8 +265,8 @@ export default function Internships() {
     e.preventDefault();
     e.stopPropagation();
     
-    if (!isAdmin && !isEmpresa) {
-      alert("Solo administradores o la empresa dueña pueden finalizar pasantías");
+    if (!isAdmin) {
+      alert("Solo el administrador puede finalizar pasantías manualmente");
       return;
     }
 
@@ -350,11 +312,9 @@ export default function Internships() {
     }
   }
 
-  // La empresa puede finalizar solo sus propias pasantías
-  function canFinalizar(job) {
-    if (isAdmin) return true;
-    if (isEmpresa && empresaId && job.idEmpresa === empresaId) return true;
-    return false;
+  // Solo el administrador puede finalizar manualmente una pasantía
+  function canFinalizar() {
+    return isAdmin;
   }
 
   return (
@@ -442,9 +402,9 @@ export default function Internships() {
               onChange={handleFiltersChange}
             >
               <option value="">Cualquier modalidad</option>
-              <option>Presencial</option>
-              <option>Híbrida</option>
-              <option>Remota</option>
+              <option value="Presencial">Presencial</option>
+              <option value="Híbrida">Híbrida</option>
+              <option value="Remoto">Remoto</option>
             </select>
           </form>
         </FilterBar>
@@ -512,9 +472,9 @@ export default function Internships() {
                       <span className="time">{j.publicada}</span>
                       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                         {j.aceptaPostulaciones && (!user || user?.rol === "ESTUDIANTE") && !appliedIds.has(j.id) && (
-                          <a className="btn btn-postular" href={`/pasantias/${j.id}`}>
+                          <Link className="btn btn-postular" to={`/pasantias/${j.id}`}>
                             Postular
-                          </a>
+                          </Link>
                         )}
                         <button 
                           className="btn btn-ghost" 

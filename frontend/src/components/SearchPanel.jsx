@@ -112,9 +112,9 @@ export default function SearchPanel({ id, open, onClose, onSearch, variant = "in
               onChange={(event) => updateField("modalidad", event.target.value)}
             >
               <option value="">Modalidad</option>
-              <option>Presencial</option>
-              <option>Hibrida</option>
-              <option>Remota</option>
+              <option value="Presencial">Presencial</option>
+              <option value="Híbrida">Híbrida</option>
+              <option value="Remoto">Remoto</option>
             </select>
             <span className="caret">v</span>
           </div>

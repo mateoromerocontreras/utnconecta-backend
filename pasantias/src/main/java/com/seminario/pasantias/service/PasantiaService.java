@@ -172,8 +172,7 @@ public class PasantiaService {
         // Validar transiciones de estado permitidas
         validarTransicionEstado(pasantia.getEstado(), request.getEstado());
 
-        pasantia.setEstado(request.getEstado());
-        pasantiaMapper.update(pasantia);
+        pasantiaMapper.updateEstado(id, request.getEstado().name());
 
         return mapperUtil.entityToResponseDto(
                 pasantiaMapper.findByIdWithRelations(id).orElseThrow()
@@ -346,9 +345,8 @@ public class PasantiaService {
         int count = 0;
 
         for (Pasantia p : publicadas) {
-            if (p.getFechaCaducidad() != null && !p.getFechaCaducidad().isAfter(hoy)) {
-                p.setEstado(EstadoPasantia.FINALIZADA);
-                pasantiaMapper.update(p);
+            if (p.getFechaCaducidad() != null && p.getFechaCaducidad().isBefore(hoy)) {
+                pasantiaMapper.updateEstado(p.getIdPasantia(), EstadoPasantia.FINALIZADA.name());
                 count++;
                 log.info("Pasantía finalizada automáticamente por caducidad. id={}, titulo={}, fechaCaducidad={}",
                         p.getIdPasantia(), p.getTitulo(), p.getFechaCaducidad());

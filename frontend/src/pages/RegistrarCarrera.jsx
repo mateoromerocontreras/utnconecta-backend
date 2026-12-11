@@ -3,6 +3,12 @@ import "../styles/registrar-carrera.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/,"");
 
+function getStoredItem(key) {
+  const persisted = localStorage.getItem(key);
+  if (persisted !== null) return persisted;
+  return sessionStorage.getItem(key);
+}
+
 function Toast({ toasts, onClose }) {
   return (
     <div className="toast-stack" role="status" aria-live="polite">
@@ -22,26 +28,9 @@ function Toast({ toasts, onClose }) {
 
 export default function RegistrarCarrera() {
   // Verificar si el usuario es administrador
-  const userInfo = JSON.parse(localStorage.getItem("userInfo") || "{}");
+  const storedUserInfo = getStoredItem("userInfo");
+  const userInfo = storedUserInfo ? JSON.parse(storedUserInfo) : {};
   const isAdmin = userInfo.rol === "ADMINISTRADOR";
-
-  // Si no es administrador, mostrar mensaje de acceso denegado
-  if (!isAdmin) {
-    return (
-      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
-        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
-        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
-          No tienes permisos para registrar carreras. Solo los administradores pueden acceder a esta funcionalidad.
-        </p>
-        <button 
-          className="btn btn-primary"
-          onClick={() => window.location.href = "/"}
-        >
-          Volver al Inicio
-        </button>
-      </div>
-    );
-  }
 
   const [formData, setFormData] = useState({
     nombre: ""
@@ -59,6 +48,24 @@ export default function RegistrarCarrera() {
     setTimeout(() => setToasts(curr => curr.filter(t => t.id !== id)), 4500);
   }, []);
   const closeToast = (id) => setToasts(curr => curr.filter(t => t.id !== id));
+
+  // Si no es administrador, mostrar mensaje de acceso denegado (después de los hooks)
+  if (!isAdmin) {
+    return (
+      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
+        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
+        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
+          No tienes permisos para registrar carreras. Solo los administradores pueden acceder a esta funcionalidad.
+        </p>
+        <button 
+          className="btn btn-primary"
+          onClick={() => window.location.href = "/"}
+        >
+          Volver al Inicio
+        </button>
+      </div>
+    );
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -98,7 +105,7 @@ export default function RegistrarCarrera() {
       setIsSubmitting(true);
       
       // Obtener token de autenticación
-      const token = localStorage.getItem("authToken");
+      const token = getStoredItem("authToken");
       if (!token) {
         throw new Error("No hay token de autenticación. Por favor, inicia sesión.");
       }

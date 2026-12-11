@@ -7,6 +7,7 @@ import com.seminario.pasantias.dto.EstudianteBasicResponse;
 import com.seminario.pasantias.entity.Estudiante;
 import com.seminario.pasantias.entity.Usuario;
 import com.seminario.pasantias.response.GenericResponse;
+import com.seminario.pasantias.security.SecurityService;
 import com.seminario.pasantias.service.EstudianteService;
 import com.seminario.pasantias.service.UsuarioService;
 import com.seminario.pasantias.service.EmailVerificationService;
@@ -28,6 +29,17 @@ public class EstudianteController {
 
     @Autowired
     private EmailVerificationService emailVerificationService;
+
+    @Autowired
+    private SecurityService securityService;
+
+    private boolean puedeAccederPorEmail(String email) {
+        if (securityService.esAdministrador()) {
+            return true;
+        }
+        Usuario actual = securityService.getUsuarioAutenticado();
+        return actual.getEmail() != null && actual.getEmail().equalsIgnoreCase(email);
+    }
 
     @PostMapping("/crearEstudiante")
     public GenericResponse crearEstudiante(@RequestBody EstudianteRegisterRequest request) {
@@ -120,6 +132,12 @@ public class EstudianteController {
         GenericResponse response = new GenericResponse();
         
         try {
+            if (!puedeAccederPorEmail(email)) {
+                response.setCode(-1);
+                response.setMessage("No tienes permiso para modificar este perfil");
+                return response;
+            }
+
             // Buscar usuario por email
             Optional<Usuario> usuarioOpt = usuarioService.findByEmail(email);
             if (usuarioOpt.isEmpty()) {
@@ -153,6 +171,11 @@ public class EstudianteController {
     @GetMapping("/perfil")
     public Object obtenerPerfil(@RequestParam String email) {
         try {
+            if (!puedeAccederPorEmail(email)) {
+                return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                        .body("No tienes permiso para ver este perfil");
+            }
+
             // Buscar usuario por email
             Optional<Usuario> usuarioOpt = usuarioService.findByEmail(email);
             if (usuarioOpt.isEmpty()) {
@@ -203,6 +226,12 @@ public class EstudianteController {
             if (currentEmail == null || currentEmail.trim().isEmpty()) {
                 response.setCode(-1);
                 response.setMessage("El email actual es obligatorio");
+                return response;
+            }
+
+            if (!puedeAccederPorEmail(currentEmail.trim())) {
+                response.setCode(-1);
+                response.setMessage("No tienes permiso para modificar esta cuenta");
                 return response;
             }
             

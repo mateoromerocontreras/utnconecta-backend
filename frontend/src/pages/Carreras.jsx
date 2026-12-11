@@ -106,24 +106,6 @@ export default function Carreras() {
   const userInfo = storedUserInfo ? JSON.parse(storedUserInfo) : {};
   const isAdmin = userInfo.rol === "ADMINISTRADOR";
 
-  // Si no es administrador, mostrar mensaje de acceso denegado
-  if (!isAdmin) {
-    return (
-      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
-        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
-        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
-          No tienes permisos para gestionar carreras. Solo los administradores pueden acceder a esta funcionalidad.
-        </p>
-        <button 
-          className="btn btn-primary"
-          onClick={() => window.location.href = "/"}
-        >
-          Volver al Inicio
-        </button>
-      </div>
-    );
-  }
-
   const [carreras, setCarreras] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -163,7 +145,11 @@ export default function Carreras() {
     }
   }
 
-  useEffect(() => { loadCarreras(); }, []);
+  useEffect(() => {
+    if (isAdmin) {
+      loadCarreras();
+    }
+  }, [isAdmin]);
 
   // abrir confirm para eliminar
   function askDelete(carrera) {
@@ -259,6 +245,23 @@ export default function Carreras() {
     if (!t) return carreras;
     return carreras.filter(c => c.nombre.toLowerCase().includes(t));
   }, [carreras, q]);
+
+  if (!isAdmin) {
+    return (
+      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
+        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
+        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
+          No tienes permisos para gestionar carreras. Solo los administradores pueden acceder a esta funcionalidad.
+        </p>
+        <button 
+          className="btn btn-primary"
+          onClick={() => window.location.href = "/"}
+        >
+          Volver al Inicio
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section className="carreras-page">

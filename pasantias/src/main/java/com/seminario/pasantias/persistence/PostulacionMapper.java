@@ -24,6 +24,9 @@ public interface PostulacionMapper {
             po.fecha_inicio_contrato AS fechaInicioContrato,
             po.duracion_meses AS duracionMeses,
             po.estado,
+            po.observaciones AS observaciones,
+            po.id_cv AS idCv,
+            po.fecha_creacion AS fechaCreacion,
             po.id_pasantia AS idPasantia,
             po.estudiante_id AS idEstudiante
         FROM Postulacion po
@@ -33,7 +36,10 @@ public interface PostulacionMapper {
         @Result(property = "idPostulacion", column = "idPostulacion"),
         @Result(property = "fechaPostulacion", column = "fechaPostulacion"),
         @Result(property = "fechaInicioContrato", column = "fechaInicioContrato"),
-        @Result(property = "duracionMeses", column = "duracionMeses")
+        @Result(property = "duracionMeses", column = "duracionMeses"),
+        @Result(property = "observaciones", column = "observaciones"),
+        @Result(property = "idCv", column = "idCv"),
+        @Result(property = "fechaCreacion", column = "fechaCreacion")
     })
     Optional<Postulacion> findById(@Param("id") Integer id);
 
@@ -47,6 +53,9 @@ public interface PostulacionMapper {
             po.fecha_inicio_contrato AS fechaInicioContrato,
             po.duracion_meses AS duracionMeses,
             po.estado,
+            po.observaciones AS observaciones,
+            po.id_cv AS idCv,
+            po.fecha_creacion AS fechaCreacion,
             po.id_pasantia AS idPasantia,
             po.estudiante_id AS idEstudiante
         FROM Postulacion po
@@ -54,6 +63,9 @@ public interface PostulacionMapper {
     """)
     @Results({
         @Result(property = "idPostulacion", column = "idPostulacion"),
+        @Result(property = "observaciones", column = "observaciones"),
+        @Result(property = "idCv", column = "idCv"),
+        @Result(property = "fechaCreacion", column = "fechaCreacion"),
         @Result(property = "pasantia", column = "idPasantia", 
                 one = @One(select = "com.seminario.pasantias.persistence.PasantiaMapper.findById")),
         @Result(property = "estudiante", column = "idEstudiante", 
@@ -73,6 +85,8 @@ public interface PostulacionMapper {
             po.estado,
             po.observaciones AS observaciones,
             po.fecha_creacion AS fechaCreacion,
+            po.id_cv AS idCv,
+            cv.nombre_archivo AS nombreArchivoCv,
 
             pa.id_pasantia AS idPasantia,
             pa.titulo AS tituloPasantia,
@@ -87,6 +101,7 @@ public interface PostulacionMapper {
         LEFT JOIN Estudiante e ON po.estudiante_id = e.id_estudiante
         LEFT JOIN Pasantia pa ON po.id_pasantia = pa.id_pasantia
         LEFT JOIN Empresa em ON pa.id_empresa = em.id_empresa
+        LEFT JOIN CV cv ON po.id_cv = cv.id_cv
         ORDER BY po.fecha_postulacion DESC
     """)
         @Results(id = "postulacionResponseResult", value = {
@@ -97,6 +112,8 @@ public interface PostulacionMapper {
                 @Result(property = "estado", column = "estado"),
                 @Result(property = "observaciones", column = "observaciones"),
                 @Result(property = "fechaCreacion", column = "fechaCreacion"),
+                @Result(property = "idCv", column = "idCv"),
+                @Result(property = "nombreArchivoCv", column = "nombreArchivoCv"),
 
                 @Result(property = "idPasantia", column = "idPasantia"),
                 @Result(property = "tituloPasantia", column = "tituloPasantia"),
@@ -121,6 +138,9 @@ public interface PostulacionMapper {
             po.fecha_inicio_contrato AS fechaInicioContrato,
             po.duracion_meses AS duracionMeses,
             po.estado,
+            po.observaciones AS observaciones,
+            po.id_cv AS idCv,
+            po.fecha_creacion AS fechaCreacion,
             po.id_pasantia AS idPasantia,
             po.estudiante_id AS idEstudiante
         FROM Postulacion po
@@ -140,6 +160,9 @@ public interface PostulacionMapper {
             po.fecha_inicio_contrato AS fechaInicioContrato,
             po.duracion_meses AS duracionMeses,
             po.estado,
+            po.observaciones AS observaciones,
+            po.id_cv AS idCv,
+            po.fecha_creacion AS fechaCreacion,
             po.id_pasantia AS idPasantia,
             po.estudiante_id AS idEstudiante
         FROM Postulacion po
@@ -159,6 +182,9 @@ public interface PostulacionMapper {
             po.fecha_inicio_contrato AS fechaInicioContrato,
             po.duracion_meses AS duracionMeses,
             po.estado,
+            po.observaciones AS observaciones,
+            po.id_cv AS idCv,
+            po.fecha_creacion AS fechaCreacion,
             po.id_pasantia AS idPasantia,
             po.estudiante_id AS idEstudiante
         FROM Postulacion po
@@ -178,6 +204,9 @@ public interface PostulacionMapper {
             po.fecha_inicio_contrato AS fechaInicioContrato,
             po.duracion_meses AS duracionMeses,
             po.estado,
+            po.observaciones AS observaciones,
+            po.id_cv AS idCv,
+            po.fecha_creacion AS fechaCreacion,
             po.id_pasantia AS idPasantia,
             po.estudiante_id AS idEstudiante
         FROM Postulacion po
@@ -221,6 +250,9 @@ public interface PostulacionMapper {
             po.fecha_inicio_contrato AS fechaInicioContrato,
             po.duracion_meses AS duracionMeses,
             po.estado,
+            po.observaciones AS observaciones,
+            po.id_cv AS idCv,
+            po.fecha_creacion AS fechaCreacion,
             po.id_pasantia AS idPasantia,
             po.estudiante_id AS idEstudiante
         FROM Postulacion po
@@ -230,6 +262,9 @@ public interface PostulacionMapper {
     """)
     @Results({
         @Result(property = "idPostulacion", column = "idPostulacion"),
+        @Result(property = "observaciones", column = "observaciones"),
+        @Result(property = "idCv", column = "idCv"),
+        @Result(property = "fechaCreacion", column = "fechaCreacion"),
         @Result(property = "pasantia", column = "idPasantia", 
                 one = @One(select = "com.seminario.pasantias.persistence.PasantiaMapper.findById")),
         @Result(property = "estudiante", column = "idEstudiante", 
@@ -336,6 +371,8 @@ public interface PostulacionMapper {
             po.estado,
             po.observaciones AS observaciones,
             po.fecha_creacion AS fechaCreacion,
+            po.id_cv AS idCv,
+            cv.nombre_archivo AS nombreArchivoCv,
 
             pa.id_pasantia AS idPasantia,
             pa.titulo AS tituloPasantia,
@@ -350,6 +387,7 @@ public interface PostulacionMapper {
         LEFT JOIN Estudiante e ON po.estudiante_id = e.id_estudiante
         LEFT JOIN Pasantia pa ON po.id_pasantia = pa.id_pasantia
         LEFT JOIN Empresa em ON pa.id_empresa = em.id_empresa
+        LEFT JOIN CV cv ON po.id_cv = cv.id_cv
         WHERE e.id_usuario = #{idUsuario}
         ORDER BY po.fecha_postulacion DESC
     """)
@@ -367,6 +405,8 @@ public interface PostulacionMapper {
             po.estado,
             po.observaciones AS observaciones,
             po.fecha_creacion AS fechaCreacion,
+            po.id_cv AS idCv,
+            cv.nombre_archivo AS nombreArchivoCv,
 
             pa.id_pasantia AS idPasantia,
             pa.titulo AS tituloPasantia,
@@ -391,6 +431,7 @@ public interface PostulacionMapper {
         LEFT JOIN Estudiante e ON po.estudiante_id = e.id_estudiante
         LEFT JOIN Pasantia pa ON po.id_pasantia = pa.id_pasantia
         LEFT JOIN Empresa em ON pa.id_empresa = em.id_empresa
+        LEFT JOIN CV cv ON po.id_cv = cv.id_cv
         WHERE po.id_pasantia = #{pasantiaId}
         ORDER BY po.fecha_postulacion DESC
     """)
@@ -402,6 +443,8 @@ public interface PostulacionMapper {
             @Result(property = "estado", column = "estado"),
             @Result(property = "observaciones", column = "observaciones"),
             @Result(property = "fechaCreacion", column = "fechaCreacion"),
+            @Result(property = "idCv", column = "idCv"),
+            @Result(property = "nombreArchivoCv", column = "nombreArchivoCv"),
 
             @Result(property = "idPasantia", column = "idPasantia"),
             @Result(property = "tituloPasantia", column = "tituloPasantia"),
@@ -437,6 +480,8 @@ public interface PostulacionMapper {
             po.estado,
             po.observaciones AS observaciones,
             po.fecha_creacion AS fechaCreacion,
+            po.id_cv AS idCv,
+            cv.nombre_archivo AS nombreArchivoCv,
 
             pa.id_pasantia AS idPasantia,
             pa.titulo AS tituloPasantia,
@@ -461,9 +506,22 @@ public interface PostulacionMapper {
         LEFT JOIN Estudiante e ON po.estudiante_id = e.id_estudiante
         LEFT JOIN Pasantia pa ON po.id_pasantia = pa.id_pasantia
         LEFT JOIN Empresa em ON pa.id_empresa = em.id_empresa
+        LEFT JOIN CV cv ON po.id_cv = cv.id_cv
         WHERE pa.id_empresa = #{empresaId}
         ORDER BY po.fecha_postulacion DESC
     """)
     @ResultMap("postulacionPasantiaResult")
     List<PostulacionResponseDTO> findByEmpresaId(@Param("empresaId") Integer empresaId);
+
+    /**
+     * Verifica si un CV fue adjuntado a alguna postulación de una pasantía perteneciente a la empresa dada.
+     */
+    @Select("""
+        SELECT COUNT(*) > 0
+        FROM Postulacion po
+        INNER JOIN Pasantia pa ON po.id_pasantia = pa.id_pasantia
+        WHERE po.id_cv = #{idCv}
+          AND pa.id_empresa = #{empresaId}
+    """)
+    boolean existsCvInEmpresaPostulaciones(@Param("idCv") Integer idCv, @Param("empresaId") Integer empresaId);
 }

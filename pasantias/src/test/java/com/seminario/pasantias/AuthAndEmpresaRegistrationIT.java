@@ -100,6 +100,7 @@ class AuthAndEmpresaRegistrationIT {
 
         mockMvc.perform(
                         post("/usuarios/registrarUsuario")
+                                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMINISTRADOR"))
                                 .contentType("application/json")
                                 .content(Objects.requireNonNull(objectMapper.writeValueAsString(register)))
                 )

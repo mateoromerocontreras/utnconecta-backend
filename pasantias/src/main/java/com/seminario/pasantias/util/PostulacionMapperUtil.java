@@ -32,6 +32,7 @@ public class PostulacionMapperUtil {
         
         postulacion.setFechaInicioContrato(dto.getFechaInicioContrato());
         postulacion.setDuracionMeses(dto.getDuracionMeses());
+        postulacion.setIdCv(dto.getIdCv());
         
         if (dto.getEstado() == null) {
             postulacion.setEstado(EstadoPostulacion.POSTULADO);
@@ -76,6 +77,9 @@ public class PostulacionMapperUtil {
         dto.setFechaInicioContrato(postulacion.getFechaInicioContrato());
         dto.setDuracionMeses(postulacion.getDuracionMeses());
         dto.setEstado(postulacion.getEstado());
+        dto.setObservaciones(postulacion.getObservaciones());
+        dto.setFechaCreacion(postulacion.getFechaCreacion());
+        dto.setIdCv(postulacion.getIdCv());
 
         // Pasantia (desnormalizado)
         if (postulacion.getPasantia() != null) {
@@ -93,7 +97,9 @@ public class PostulacionMapperUtil {
         if (postulacion.getEstudiante() != null) {
             Estudiante estudiante = postulacion.getEstudiante();
             dto.setIdEstudiante(estudiante.getIdEstudiante());
-            dto.setNombreEstudiante(estudiante.getNombre() + " " + estudiante.getApellido());
+            dto.setNombreEstudiante(estudiante.getNombre());
+            dto.setApellidoEstudiante(estudiante.getApellido());
+            dto.setEmailEstudiante(estudiante.getEmail());
         }
 
         // Campos calculados
@@ -118,6 +124,9 @@ public class PostulacionMapperUtil {
         dto.setFechaInicioContrato(postulacion.getFechaInicioContrato());
         dto.setDuracionMeses(postulacion.getDuracionMeses());
         dto.setEstado(postulacion.getEstado());
+        dto.setObservaciones(postulacion.getObservaciones());
+        dto.setFechaCreacion(postulacion.getFechaCreacion());
+        dto.setIdCv(postulacion.getIdCv());
 
         // Pasantia (con detalle)
         if (postulacion.getPasantia() != null) {
