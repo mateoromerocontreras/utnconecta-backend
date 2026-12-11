@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import FilterBar from "../components/FilterBar.jsx";
 import "../styles/pasantias.css";
@@ -28,6 +28,18 @@ function formatRelativeDate(dateString) {
   return `Hace ${Math.floor(diffDays / 365)} año${Math.floor(diffDays / 365) !== 1 ? "s" : ""}`;
 }
 
+function readUserInfoFromStorage() {
+  const token = getStoredItem("authToken");
+  const userInfoRaw = getStoredItem("userInfo");
+  if (!token || !userInfoRaw) return null;
+  try {
+    return JSON.parse(userInfoRaw);
+  } catch (e) {
+    console.error("Error parsing user info:", e);
+    return null;
+  }
+}
+
 export default function Internships() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -35,30 +47,18 @@ export default function Internships() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(readUserInfoFromStorage);
   const [finalizing, setFinalizing] = useState(new Set());
+  const [approving, setApproving] = useState(new Set());
   const [careers, setCareers] = useState([]);
   const [appliedIds, setAppliedIds] = useState(new Set());
+  const requestSeqRef = useRef(0);
 
   const readUserFromStorage = useCallback(() => {
-    const token = getStoredItem("authToken");
-    const userInfoRaw = getStoredItem("userInfo");
-
-    if (!token || !userInfoRaw) {
-      setUser(null);
-      return;
-    }
-
-    try {
-      setUser(JSON.parse(userInfoRaw));
-    } catch (e) {
-      console.error("Error parsing user info:", e);
-      setUser(null);
-    }
+    setUser(readUserInfoFromStorage());
   }, []);
 
   useEffect(() => {
-    readUserFromStorage();
     const handleAuthChange = () => readUserFromStorage();
     window.addEventListener("storage", handleAuthChange);
     window.addEventListener("auth-change", handleAuthChange);
@@ -73,6 +73,7 @@ export default function Internships() {
   const [onlyMine, setOnlyMine] = useState(false);
 
   const load = useCallback(async () => {
+    const reqId = ++requestSeqRef.current;
     try {
       setLoading(true);
       setError("");
@@ -91,7 +92,7 @@ export default function Internships() {
         headers.Authorization = `Bearer ${token}`;
       }
 
-      const res = await fetch(url, { headers });
+      const res = await fetch(url, { headers, cache: "no-store" });
       
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       
@@ -136,12 +137,16 @@ export default function Internships() {
         };
       });
       
+      if (reqId !== requestSeqRef.current) return;
       setJobs(mappedData);
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setError(err.message || "No se pudo obtener el listado de pasantías.");
       setJobs([]);
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [isAdmin, isEmpresa, onlyMine, user]);
 
@@ -317,6 +322,56 @@ export default function Internships() {
     return isAdmin;
   }
 
+  async function handleAprobar(id, e) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!isAdmin) {
+      alert("Solo el administrador puede aprobar pasantías");
+      return;
+    }
+
+    const token = getStoredItem("authToken");
+    if (!token) {
+      alert("Debes iniciar sesión para realizar esta acción");
+      return;
+    }
+
+    if (!confirm("¿Aprobar y publicar esta pasantía para que sea visible a los estudiantes?")) {
+      return;
+    }
+
+    setApproving(prev => new Set(prev).add(id));
+
+    try {
+      const res = await fetch(`${API}/pasantias/${id}/aprobar`, {
+        method: "PUT",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.mensaje || `Error ${res.status}`);
+      }
+
+      await load();
+      alert("Pasantía aprobada y publicada exitosamente");
+    } catch (err) {
+      console.error("Error al aprobar pasantía:", err);
+      alert(err.message || "Error al aprobar la pasantía");
+    } finally {
+      setApproving(prev => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
+
   return (
     <section className="pasantias-page">
       {/* Contenido / resultados */}
@@ -453,7 +508,16 @@ export default function Internships() {
                           </span>
                         )}
                         {(isAdmin || isEmpresa) && j.estado && (
-                          <span className="badge" style={{ opacity: 0.85 }}>
+                          <span
+                            className="badge"
+                            style={
+                              j.estado === "PENDIENTE_DE_APROBACION"
+                                ? { backgroundColor: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d" }
+                                : j.estado === "PUBLICADA"
+                                  ? { backgroundColor: "#dcfce7", color: "#166534", border: "1px solid #86efac" }
+                                  : { backgroundColor: "#f3f4f6", color: "#4b5563", border: "1px solid #d1d5db" }
+                            }
+                          >
                             {j.estado.replaceAll("_", " ")}
                           </span>
                         )}
@@ -483,6 +547,16 @@ export default function Internships() {
                         >
                           Ver detalles
                         </button>
+                        {j.estado === "PENDIENTE_DE_APROBACION" && isAdmin && (
+                          <button
+                            className="btn btn-primary"
+                            onClick={(e) => handleAprobar(j.id, e)}
+                            disabled={approving.has(j.id)}
+                            style={{ fontSize: "0.9em" }}
+                          >
+                            {approving.has(j.id) ? "Aprobando..." : "Aprobar"}
+                          </button>
+                        )}
                         {j.estado === "PUBLICADA" && canFinalizar(j) && (
                           <button
                             className="btn btn-finish"

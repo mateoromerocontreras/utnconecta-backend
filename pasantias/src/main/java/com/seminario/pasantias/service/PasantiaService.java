@@ -31,6 +31,7 @@ public class PasantiaService {
     private final PostulacionMapper postulacionMapper;
     private final PasantiaMapperUtil mapperUtil;
     private final UsuarioService usuarioService;
+    private final NotificacionService notificacionService;
 
     @Autowired
     public PasantiaService(
@@ -39,18 +40,20 @@ public class PasantiaService {
             CarreraMapper carreraMapper,
             PostulacionMapper postulacionMapper,
             PasantiaMapperUtil mapperUtil,
-            UsuarioService usuarioService) {
+            UsuarioService usuarioService,
+            NotificacionService notificacionService) {
         this.pasantiaMapper = pasantiaMapper;
         this.empresaMapper = empresaMapper;
         this.carreraMapper = carreraMapper;
         this.postulacionMapper = postulacionMapper;
         this.mapperUtil = mapperUtil;
         this.usuarioService = usuarioService;
+        this.notificacionService = notificacionService;
     }
 
     /**
      * Crear una nueva pasantía.
-     * La pasantía se crea directamente en estado PUBLICADA y es visible para todos los usuarios.
+     * La pasantía se crea en estado PENDIENTE_DE_APROBACION hasta que un administrador la apruebe.
      */
     public PasantiaResponseDTO crearPasantia(PasantiaRequestDTO request) {
         // Validar que la empresa existe
@@ -89,8 +92,8 @@ public class PasantiaService {
         // Convertir DTO a Entity
         Pasantia pasantia = mapperUtil.requestDtoToEntity(request);
         pasantia.setFechaPublicacion(fechaPublicacion);
-        // Las pasantías se publican directamente al crearlas
-        pasantia.setEstado(EstadoPasantia.PUBLICADA);
+        // Las pasantías nacen pendientes de aprobación por parte del administrador
+        pasantia.setEstado(EstadoPasantia.PENDIENTE_DE_APROBACION);
 
         // Setear la empresa
         pasantia.setEmpresa(empresa);
@@ -113,7 +116,7 @@ public class PasantiaService {
 
     /**
      * Actualizar una pasantía existente.
-     * Solo se pueden modificar pasantías en estado PUBLICADA.
+     * Solo se pueden modificar pasantías en estado PENDIENTE_DE_APROBACION.
      */
     public PasantiaResponseDTO actualizarPasantia(Integer id, PasantiaRequestDTO request) {
         // Validar que la pasantía exists
@@ -123,9 +126,19 @@ public class PasantiaService {
         }
         Pasantia pasantiaExistente = pasantiaOpt.get();
 
-        // Solo se pueden modificar pasantías publicadas
-        if (pasantiaExistente.getEstado() == EstadoPasantia.FINALIZADA) {
-            throw new IllegalStateException("No se puede modificar una pasantía finalizada");
+        // Solo se pueden modificar pasantías pendientes de aprobación (no publicadas ni finalizadas)
+        if (pasantiaExistente.getEstado() != EstadoPasantia.PENDIENTE_DE_APROBACION) {
+            throw new IllegalStateException(
+                    "Solo se pueden modificar pasantías pendientes de aprobación"
+            );
+        }
+
+        LocalDate fechaPublicacion = request.getFechaPublicacion() != null
+                ? request.getFechaPublicacion()
+                : pasantiaExistente.getFechaPublicacion();
+        if (request.getFechaCaducidad() != null && fechaPublicacion != null
+                && !request.getFechaCaducidad().isAfter(fechaPublicacion)) {
+            throw new IllegalArgumentException("La fecha de caducidad debe ser posterior a la fecha de publicación");
         }
 
         // Validar que la empresa existe
@@ -173,6 +186,13 @@ public class PasantiaService {
         validarTransicionEstado(pasantia.getEstado(), request.getEstado());
 
         pasantiaMapper.updateEstado(id, request.getEstado().name());
+
+        if (pasantia.getEmpresa() != null && pasantia.getEmpresa().getIdUsuario() != null) {
+            String mensaje = request.getEstado() == EstadoPasantia.PUBLICADA
+                    ? "Tu pasantía \"" + pasantia.getTitulo() + "\" fue aprobada y publicada."
+                    : "Tu pasantía \"" + pasantia.getTitulo() + "\" fue finalizada.";
+            notificacionService.crearNotificacion(pasantia.getEmpresa().getIdUsuario(), mensaje);
+        }
 
         return mapperUtil.entityToResponseDto(
                 pasantiaMapper.findByIdWithRelations(id).orElseThrow()
@@ -285,11 +305,17 @@ public class PasantiaService {
 
     /**
      * Validar transiciones de estado permitidas.
-     * Solo se permite: PUBLICADA → FINALIZADA
+     * Se permite:
+     * - PENDIENTE_DE_APROBACION → PUBLICADA
+     * - PUBLICADA → FINALIZADA
      */
     private void validarTransicionEstado(EstadoPasantia estadoActual, EstadoPasantia nuevoEstado) {
+        if (estadoActual == EstadoPasantia.PENDIENTE_DE_APROBACION && nuevoEstado == EstadoPasantia.PUBLICADA) {
+            return;
+        }
+
         if (estadoActual == EstadoPasantia.PUBLICADA && nuevoEstado == EstadoPasantia.FINALIZADA) {
-            return; // Transición válida
+            return;
         }
 
         if (estadoActual == EstadoPasantia.FINALIZADA) {

@@ -136,7 +136,7 @@ CREATE TABLE Pasantia (
     cantidad_de_pasantes INT NOT NULL DEFAULT 1,
     fecha_publicacion DATE NOT NULL,
     fecha_caducidad DATE NOT NULL,
-    estado ENUM('PUBLICADA', 'FINALIZADA') NOT NULL DEFAULT 'PUBLICADA',
+    estado ENUM('PENDIENTE_DE_APROBACION', 'PUBLICADA', 'FINALIZADA') NOT NULL DEFAULT 'PENDIENTE_DE_APROBACION',
     email_contacto VARCHAR(100) NOT NULL,
     conocimientos TEXT,
     otros_requisitos TEXT,
@@ -344,7 +344,8 @@ INSERT INTO Pasantia (titulo, puesto_a_cubrir, ciudad, modalidad, asignacion_est
 ('Pasante IT', 'Pasante IT', 'Córdoba', 'Híbrida', 725888.0, 3, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'rrhh@claro.com.ar', 'Conocimientos de lenguaje de base de datos Oracle\nConocimientos en metodologías ágiles y DevOps\nConocimientos de Linux\nPoder dar soporte a ejecuciones realizadas por los usuarios que usan las herramientas de IC/DC\nInglés (nivel medio)', 'Simplicidad en tu forma de pensar y hacer\nVocación de servicio', 'OSDE 210', 19),
 ('Pasante de Garantía', 'Pasante de Garantía', 'Córdoba', 'Presencial', 712656.0, 2, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'rocio.suarez@grupoquijada.com.ar', 'Estudiantes que estén cursando 3ro o 4to año tendrían los conocimientos necesarios para poder desempeñarse en la posición', 'Manejo de Excel (Básico)', 'SWISS MEDICAL SMG 20', 20),
 ('Pasante en Seguridad y Ambiente', 'Pasante en Seguridad y Ambiente', 'Córdoba', 'Presencial', 473101.0, 1, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'alfonsina.gioino@dayco.com', 'Conocimiento Excel avanzado', NULL, NULL, 21),
-('Auxiliar de soporte técnico', 'Auxiliar de soporte técnico', 'Córdoba', 'Presencial', 532411.18, 1, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'azul.merlo@hospitalprivado.com.ar', 'Conocimientos en reparación y armado de computadoras, redes, impresoras, entre otras. Buen manejo de Word y Excel.', NULL, 'Ninguno', 22);
+('Auxiliar de soporte técnico', 'Auxiliar de soporte técnico', 'Córdoba', 'Presencial', 532411.18, 1, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PENDIENTE_DE_APROBACION', 'azul.merlo@hospitalprivado.com.ar', 'Conocimientos en reparación y armado de computadoras, redes, impresoras, entre otras. Buen manejo de Word y Excel.', NULL, 'Ninguno', 22),
+('QA Automation Junior', 'QA Automation Junior', 'Córdoba', 'Híbrida', 60000.0, 1, CURRENT_DATE, DATE_ADD(CURRENT_DATE, INTERVAL 90 DAY), 'PENDIENTE_DE_APROBACION', 'rrhh@biofarmaweb.com.ar', 'Conocimientos básicos de testing automatizado, Java o JavaScript y SQL.', 'Estudiante avanzado de Ingeniería en Sistemas.', 'Capacitación continua', 1);
 
 --
 -- Inserta relaciones Pasantia-Carrera
@@ -357,7 +358,8 @@ INSERT INTO Pasantia_Carrera (id_pasantia, id_carrera) VALUES
 (4, 6), -- Pasante IT (AMX/CLARO) -> Ingeniería en Sistemas
 (5, 2), -- Pasante de Garantía (AVENUE) -> Ingeniería Industrial
 (5, 4), -- Pasante de Garantía (AVENUE) -> Ingeniería Mecánica
-(7, 6); -- Auxiliar de soporte técnico (Hospital Privado) -> Ingeniería en Sistemas
+(7, 6), -- Auxiliar de soporte técnico (Hospital Privado) -> Ingeniería en Sistemas
+(8, 6); -- QA Automation Junior (BIOFARMA) -> Ingeniería en Sistemas
 -- Nota: Pasante en Seguridad y Ambiente (Dayco) requiere "Tecnicatura en higiene y seguridad" que no existe en la tabla Carrera
 
 --
@@ -366,21 +368,21 @@ INSERT INTO Pasantia_Carrera (id_pasantia, id_carrera) VALUES
 -- Postulaciones para Estudiante 1 (Juan García)
 -- Esta postulación ahora está asociada con el CV de ejemplo (id_cv = 1)
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id, id_cv)
-VALUES ('2025-11-02', 'POSTULADO', 1, 1, 1);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 15 DAY), 'POSTULADO', 1, 1, 1);
 
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-05', 'POSTULADO', 2, 1);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 12 DAY), 'POSTULADO', 2, 1);
 
 -- Postulaciones para Estudiante 2 (María López)
 INSERT INTO Postulacion (fecha_postulacion, fecha_inicio_contrato, duracion_meses, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-08', '2025-12-01', 6, 'ACEPTADO', 3, 2);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 15 DAY), 6, 'ACEPTADO', 3, 2);
 
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-15', 'POSTULADO', 4, 2);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY), 'POSTULADO', 4, 2);
 
 -- Postulaciones para Estudiante 3 (Carlos Fernández)
 INSERT INTO Postulacion (fecha_postulacion, fecha_inicio_contrato, duracion_meses, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-20', '2025-12-10', 12, 'ACEPTADO', 5, 3);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 6 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 20 DAY), 12, 'ACEPTADO', 5, 3);
 
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-25', 'FINALIZADA', 6, 3);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 3 DAY), 'FINALIZADA', 6, 3);

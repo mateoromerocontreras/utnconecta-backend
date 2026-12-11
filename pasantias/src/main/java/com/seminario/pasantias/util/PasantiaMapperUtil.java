@@ -42,7 +42,7 @@ public class PasantiaMapperUtil {
         if (dto.getEstado() != null) {
             pasantia.setEstado(dto.getEstado());
         } else {
-            pasantia.setEstado(EstadoPasantia.PUBLICADA);
+            pasantia.setEstado(EstadoPasantia.PENDIENTE_DE_APROBACION);
         }
 
         // La empresa y carreras se setean por separado en el servicio

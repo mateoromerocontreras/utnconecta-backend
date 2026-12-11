@@ -135,9 +135,6 @@ export default function Login() {
                 />
                 <span>Mantén mi cuenta conectada</span>
               </label>
-              <a href="#" className="link small">
-                ¿Olvidaste tu contraseña?
-              </a>
             </div>
 
             <button className="btn-primary btn-block" disabled={loading}>
@@ -151,11 +148,6 @@ export default function Login() {
               </a>
             </p>
           </form>
-
-          <button className="btn-google" type="button">
-            <img src="/icons/google.svg" alt="" aria-hidden="true" />
-            <span>Inicia sesión con Google</span>
-          </button>
         </div>
 
         <div className="login-art">

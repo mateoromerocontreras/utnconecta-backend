@@ -13,7 +13,7 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
-    @Value("${jwt.secret:mySecretKey}")
+    @Value("${jwt.secret:myVerySecretKeyForJWTTokenGenerationThatShouldBeLongEnoughAndSecure123456789}")
     private String secret;
 
     @Value("${jwt.expiration:86400}")

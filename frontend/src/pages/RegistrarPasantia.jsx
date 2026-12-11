@@ -37,6 +37,7 @@ export default function RegistrarPasantia() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [fetchingPasantia, setFetchingPasantia] = useState(false);
+  const [pasantiaEstado, setPasantiaEstado] = useState(null);
 
   // Obtener empresa del usuario autenticado
   useEffect(() => {
@@ -136,6 +137,11 @@ export default function RegistrarPasantia() {
               beneficios: data.beneficios || "",
               idsCarreras: data.carreras ? data.carreras.map(c => c.idCarrera) : []
             });
+            setPasantiaEstado(data.estado || null);
+            if (data.estado && data.estado !== "PENDIENTE_DE_APROBACION") {
+              setMessage("⚠️ Solo se pueden modificar pasantías pendientes de aprobación.");
+              setMessageType("error");
+            }
           }
         })
         .catch(err => console.error("Error cargando pasantia a editar", err))
@@ -199,6 +205,12 @@ export default function RegistrarPasantia() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+
+    if (isEditMode && pasantiaEstado && pasantiaEstado !== "PENDIENTE_DE_APROBACION") {
+      setMessage("⚠️ Solo se pueden modificar pasantías pendientes de aprobación.");
+      setMessageType("error");
+      return;
+    }
 
     // Validación de campos obligatorios
     if (!form.titulo) {
@@ -292,7 +304,7 @@ export default function RegistrarPasantia() {
       const data = await res.json();
 
       if (res.ok && (res.status === 201 || res.status === 200)) {
-        setMessage(isEditMode ? "✅ ¡Pasantía actualizada con éxito!" : "✅ ¡Pasantía publicada con éxito! Ya es visible para los estudiantes.");
+        setMessage(isEditMode ? "✅ ¡Pasantía actualizada con éxito!" : "✅ ¡Pasantía registrada con éxito! Quedó pendiente de aprobación por el administrador.");
         setMessageType("success");
         
         if (isEditMode) {
