@@ -4,12 +4,14 @@ import com.seminario.pasantias.dto.request.PostulacionRequestDTO;
 import com.seminario.pasantias.dto.request.ActualizarEstadoPostulacionDTO;
 import com.seminario.pasantias.dto.response.PostulacionResponseDTO;
 import com.seminario.pasantias.entity.Carrera;
+import com.seminario.pasantias.entity.Cv;
 import com.seminario.pasantias.entity.Empresa;
 import com.seminario.pasantias.entity.EstadoPasantia;
 import com.seminario.pasantias.entity.EstadoPostulacion;
 import com.seminario.pasantias.entity.Estudiante;
 import com.seminario.pasantias.entity.Pasantia;
 import com.seminario.pasantias.entity.Postulacion;
+import com.seminario.pasantias.persistence.CvMapper;
 import com.seminario.pasantias.persistence.EmpresaMapper;
 import com.seminario.pasantias.persistence.EstudianteMapper;
 import com.seminario.pasantias.persistence.PasantiaMapper;
@@ -57,6 +59,8 @@ class PostulacionServiceTest {
     private UsuarioService usuarioService;
     @Mock
     private NotificacionService notificacionService;
+    @Mock
+    private CvMapper cvMapper;
 
     @InjectMocks
     private PostulacionService postulacionService;
@@ -156,6 +160,78 @@ class PostulacionServiceTest {
         assertThatThrownBy(() -> postulacionService.crearPostulacion(request))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no está disponible para postulaciones");
+    }
+
+    @Test
+    void crearPostulacion_shouldFailWhenPasantiaExpired() {
+        PostulacionRequestDTO request = baseRequest();
+        Estudiante estudiante = estudianteWithCareer("Ingeniería Industrial");
+        Pasantia pasantia = publishedPasantia(LocalDate.now().minusDays(1));
+
+        when(estudianteMapper.findById(ID_ESTUDIANTE)).thenReturn(Optional.of(estudiante));
+        when(pasantiaMapper.findById(ID_PASANTIA)).thenReturn(Optional.of(pasantia));
+        when(pasantiaMapper.findCarrerasByPasantiaId(ID_PASANTIA))
+                .thenReturn(List.of(carrera("Ingeniería Industrial")));
+
+        assertThatThrownBy(() -> postulacionService.crearPostulacion(request))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ha caducado");
+    }
+
+    @Test
+    void crearPostulacion_shouldFailWhenCvDoesNotBelongToStudent() {
+        PostulacionRequestDTO request = baseRequest();
+        request.setIdCv(99);
+        Estudiante estudiante = estudianteWithCareer("Ingeniería Industrial");
+        Pasantia pasantia = publishedPasantia(LocalDate.now().plusDays(10));
+        Cv cvOtroEstudiante = new Cv();
+        cvOtroEstudiante.setIdCv(99);
+        cvOtroEstudiante.setIdEstudiante(999);
+
+        when(estudianteMapper.findById(ID_ESTUDIANTE)).thenReturn(Optional.of(estudiante));
+        when(pasantiaMapper.findById(ID_PASANTIA)).thenReturn(Optional.of(pasantia));
+        when(pasantiaMapper.findCarrerasByPasantiaId(ID_PASANTIA))
+                .thenReturn(List.of(carrera("Ingeniería Industrial")));
+        when(cvMapper.findById(99)).thenReturn(Optional.of(cvOtroEstudiante));
+
+        assertThatThrownBy(() -> postulacionService.crearPostulacion(request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CV seleccionado");
+    }
+
+    @Test
+    void crearPostulacion_shouldAttachCvWhenValidAndOwnedByStudent() {
+        PostulacionRequestDTO request = baseRequest();
+        request.setIdCv(55);
+        Estudiante estudiante = estudianteWithCareer("Ingeniería Industrial");
+        Pasantia pasantia = publishedPasantia(LocalDate.now().plusDays(10));
+        Cv cv = new Cv();
+        cv.setIdCv(55);
+        cv.setIdEstudiante(ID_ESTUDIANTE);
+        cv.setNombreArchivo("mi_cv.pdf");
+
+        when(estudianteMapper.findById(ID_ESTUDIANTE)).thenReturn(Optional.of(estudiante));
+        when(pasantiaMapper.findById(ID_PASANTIA)).thenReturn(Optional.of(pasantia));
+        when(pasantiaMapper.findCarrerasByPasantiaId(ID_PASANTIA))
+                .thenReturn(List.of(carrera("Ingeniería Industrial")));
+        when(cvMapper.findById(55)).thenReturn(Optional.of(cv));
+        when(postulacionMapper.existsByEstudianteAndPasantia(ID_ESTUDIANTE, ID_PASANTIA)).thenReturn(false);
+
+        Postulacion mapped = new Postulacion();
+        when(mapperUtil.requestDtoToEntity(request)).thenReturn(mapped);
+        when(postulacionMapper.findByIdWithRelations(100)).thenReturn(Optional.of(mapped));
+        when(mapperUtil.entityToResponseDto(any())).thenAnswer(inv -> {
+            Postulacion p = inv.getArgument(0);
+            PostulacionResponseDTO dto = new PostulacionResponseDTO();
+            dto.setIdPostulacion(100);
+            dto.setIdCv(p.getIdCv());
+            return dto;
+        });
+
+        PostulacionResponseDTO response = postulacionService.crearPostulacion(request);
+
+        assertThat(response.getIdCv()).isEqualTo(55);
+        assertThat(response.getNombreArchivoCv()).isEqualTo("mi_cv.pdf");
     }
 
 

@@ -1,5 +1,6 @@
 ﻿import { Link, NavLink } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
+import NotificationBell from "./NotificationBell.jsx";
 import "../styles/navbar.css";
 
 function getStoredItem(key) {
@@ -98,6 +99,7 @@ export default function Navbar(){
           <div className="actions">
             {user ? (
               <div className="user-menu">
+                <NotificationBell align="right" />
                 <span className="user-greeting">
                 Hola, <strong>{user.username}</strong>
                 </span>

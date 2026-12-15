@@ -21,6 +21,13 @@ public interface NotificacionMapper {
     @Options(useGeneratedKeys = true, keyProperty = "idNotificacion", keyColumn = "id_notificacion")
     void insert(Notificacion notificacion);
 
+    @Select("SELECT * FROM Notificacion WHERE id_notificacion = #{idNotificacion}")
+    @Results({
+        @Result(property = "idNotificacion", column = "id_notificacion"),
+        @Result(property = "idUsuario", column = "id_usuario")
+    })
+    Notificacion findById(@Param("idNotificacion") Integer idNotificacion);
+
     @Update("UPDATE Notificacion SET leida = TRUE WHERE id_notificacion = #{idNotificacion}")
     void markAsRead(@Param("idNotificacion") Integer idNotificacion);
 

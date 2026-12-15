@@ -31,6 +31,7 @@ public class PasantiaService {
     private final PostulacionMapper postulacionMapper;
     private final PasantiaMapperUtil mapperUtil;
     private final UsuarioService usuarioService;
+    private final NotificacionService notificacionService;
 
     @Autowired
     public PasantiaService(
@@ -39,18 +40,20 @@ public class PasantiaService {
             CarreraMapper carreraMapper,
             PostulacionMapper postulacionMapper,
             PasantiaMapperUtil mapperUtil,
-            UsuarioService usuarioService) {
+            UsuarioService usuarioService,
+            NotificacionService notificacionService) {
         this.pasantiaMapper = pasantiaMapper;
         this.empresaMapper = empresaMapper;
         this.carreraMapper = carreraMapper;
         this.postulacionMapper = postulacionMapper;
         this.mapperUtil = mapperUtil;
         this.usuarioService = usuarioService;
+        this.notificacionService = notificacionService;
     }
 
     /**
      * Crear una nueva pasantía.
-     * La pasantía se crea directamente en estado PUBLICADA y es visible para todos los usuarios.
+     * La pasantía se crea en estado PENDIENTE_DE_APROBACION hasta que un administrador la apruebe.
      */
     public PasantiaResponseDTO crearPasantia(PasantiaRequestDTO request) {
         // Validar que la empresa existe
@@ -71,15 +74,26 @@ public class PasantiaService {
         }
 
         // Validar fechas
-        if (request.getFechaCaducidad() != null && request.getFechaCaducidad().isBefore(LocalDate.now())) {
-            throw new IllegalArgumentException("La fecha de caducidad no puede ser anterior a hoy");
+        LocalDate hoy = LocalDate.now();
+        LocalDate fechaPublicacion = request.getFechaPublicacion() != null
+                ? request.getFechaPublicacion()
+                : hoy;
+
+        if (fechaPublicacion.isBefore(hoy)) {
+            throw new IllegalArgumentException("La fecha de publicación no puede ser anterior a hoy");
+        }
+        if (request.getFechaCaducidad() == null) {
+            throw new IllegalArgumentException("La fecha de caducidad es obligatoria");
+        }
+        if (!request.getFechaCaducidad().isAfter(fechaPublicacion)) {
+            throw new IllegalArgumentException("La fecha de caducidad debe ser posterior a la fecha de publicación");
         }
 
         // Convertir DTO a Entity
         Pasantia pasantia = mapperUtil.requestDtoToEntity(request);
-        pasantia.setFechaPublicacion(LocalDate.now());
-        // Las pasantías se publican directamente al crearlas
-        pasantia.setEstado(EstadoPasantia.PUBLICADA);
+        pasantia.setFechaPublicacion(fechaPublicacion);
+        // Las pasantías nacen pendientes de aprobación por parte del administrador
+        pasantia.setEstado(EstadoPasantia.PENDIENTE_DE_APROBACION);
 
         // Setear la empresa
         pasantia.setEmpresa(empresa);
@@ -102,7 +116,7 @@ public class PasantiaService {
 
     /**
      * Actualizar una pasantía existente.
-     * Solo se pueden modificar pasantías en estado PUBLICADA.
+     * Solo se pueden modificar pasantías en estado PENDIENTE_DE_APROBACION.
      */
     public PasantiaResponseDTO actualizarPasantia(Integer id, PasantiaRequestDTO request) {
         // Validar que la pasantía exists
@@ -112,9 +126,19 @@ public class PasantiaService {
         }
         Pasantia pasantiaExistente = pasantiaOpt.get();
 
-        // Solo se pueden modificar pasantías publicadas
-        if (pasantiaExistente.getEstado() == EstadoPasantia.FINALIZADA) {
-            throw new IllegalStateException("No se puede modificar una pasantía finalizada");
+        // Solo se pueden modificar pasantías pendientes de aprobación (no publicadas ni finalizadas)
+        if (pasantiaExistente.getEstado() != EstadoPasantia.PENDIENTE_DE_APROBACION) {
+            throw new IllegalStateException(
+                    "Solo se pueden modificar pasantías pendientes de aprobación"
+            );
+        }
+
+        LocalDate fechaPublicacion = request.getFechaPublicacion() != null
+                ? request.getFechaPublicacion()
+                : pasantiaExistente.getFechaPublicacion();
+        if (request.getFechaCaducidad() != null && fechaPublicacion != null
+                && !request.getFechaCaducidad().isAfter(fechaPublicacion)) {
+            throw new IllegalArgumentException("La fecha de caducidad debe ser posterior a la fecha de publicación");
         }
 
         // Validar que la empresa existe
@@ -161,8 +185,14 @@ public class PasantiaService {
         // Validar transiciones de estado permitidas
         validarTransicionEstado(pasantia.getEstado(), request.getEstado());
 
-        pasantia.setEstado(request.getEstado());
-        pasantiaMapper.update(pasantia);
+        pasantiaMapper.updateEstado(id, request.getEstado().name());
+
+        if (pasantia.getEmpresa() != null && pasantia.getEmpresa().getIdUsuario() != null) {
+            String mensaje = request.getEstado() == EstadoPasantia.PUBLICADA
+                    ? "Tu pasantía \"" + pasantia.getTitulo() + "\" fue aprobada y publicada."
+                    : "Tu pasantía \"" + pasantia.getTitulo() + "\" fue finalizada.";
+            notificacionService.crearNotificacion(pasantia.getEmpresa().getIdUsuario(), mensaje);
+        }
 
         return mapperUtil.entityToResponseDto(
                 pasantiaMapper.findByIdWithRelations(id).orElseThrow()
@@ -275,11 +305,17 @@ public class PasantiaService {
 
     /**
      * Validar transiciones de estado permitidas.
-     * Solo se permite: PUBLICADA → FINALIZADA
+     * Se permite:
+     * - PENDIENTE_DE_APROBACION → PUBLICADA
+     * - PUBLICADA → FINALIZADA
      */
     private void validarTransicionEstado(EstadoPasantia estadoActual, EstadoPasantia nuevoEstado) {
+        if (estadoActual == EstadoPasantia.PENDIENTE_DE_APROBACION && nuevoEstado == EstadoPasantia.PUBLICADA) {
+            return;
+        }
+
         if (estadoActual == EstadoPasantia.PUBLICADA && nuevoEstado == EstadoPasantia.FINALIZADA) {
-            return; // Transición válida
+            return;
         }
 
         if (estadoActual == EstadoPasantia.FINALIZADA) {
@@ -335,9 +371,8 @@ public class PasantiaService {
         int count = 0;
 
         for (Pasantia p : publicadas) {
-            if (p.getFechaCaducidad() != null && !p.getFechaCaducidad().isAfter(hoy)) {
-                p.setEstado(EstadoPasantia.FINALIZADA);
-                pasantiaMapper.update(p);
+            if (p.getFechaCaducidad() != null && p.getFechaCaducidad().isBefore(hoy)) {
+                pasantiaMapper.updateEstado(p.getIdPasantia(), EstadoPasantia.FINALIZADA.name());
                 count++;
                 log.info("Pasantía finalizada automáticamente por caducidad. id={}, titulo={}, fechaCaducidad={}",
                         p.getIdPasantia(), p.getTitulo(), p.getFechaCaducidad());

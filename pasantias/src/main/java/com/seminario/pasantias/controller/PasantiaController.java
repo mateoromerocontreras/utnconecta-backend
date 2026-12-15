@@ -25,14 +25,14 @@ import java.util.Map;
 /**
  * Controlador REST para gestionar las operaciones relacionadas con Pasantías.
  * 
- * <p>Las pasantías tienen solo 2 estados:
+ * <p>Las pasantías manejan 3 estados:
  * <ul>
+ *   <li><strong>PENDIENTE_DE_APROBACION</strong>: recién creada, editable por la empresa, requiere aprobación del administrador</li>
  *   <li><strong>PUBLICADA</strong>: visible para todos, acepta postulaciones</li>
  *   <li><strong>FINALIZADA</strong>: no visible para estudiantes, no acepta postulaciones</li>
  * </ul>
- * 
- * <p>Al crear una pasantía, se publica automáticamente sin necesidad de aprobación.
- * La empresa dueña o el administrador pueden finalizarla manualmente.
+ *
+ * <p>Al crear una pasantía, queda en PENDIENTE_DE_APROBACION hasta que un administrador la apruebe.
  * Las pasantías con fecha de caducidad vencida se finalizan automáticamente.
  */
 @RestController
@@ -89,6 +89,10 @@ public class PasantiaController {
         try {
             // Obtener los detalles completos de la pasantía
             PasantiaDetalleDTO pasantia = pasantiaService.obtenerPasantiaPorId(id);
+            // Proteger privacidad de postulantes: solo ADMINISTRADOR o la EMPRESA dueña ven la lista
+            if (!puedeVerPostulantesDePasantia(pasantia)) {
+                pasantia.setPostulaciones(java.util.Collections.emptyList());
+            }
             return ResponseEntity.ok()
                     .header(HEADER_CONTENT_TYPE, CONTENT_TYPE_JSON_UTF8)
                     .body(pasantia);
@@ -120,13 +124,13 @@ public class PasantiaController {
             log.debug("Registrar pasantía. idEmpresa={}", request.getIdEmpresa());
             securityService.validarPermisoCrearPasantia(request.getIdEmpresa());
             
-            // Crear la pasantía en la base de datos (se publica automáticamente)
+            // Crear la pasantía en la base de datos (queda pendiente de aprobación)
             PasantiaResponseDTO pasantia = pasantiaService.crearPasantia(request);
             
             // Construir respuesta exitosa
             Map<String, Object> response = new HashMap<>();
             response.put(KEY_CODIGO, 0);
-            response.put(KEY_MENSAJE, "Pasantía publicada exitosamente");
+            response.put(KEY_MENSAJE, "Pasantía registrada exitosamente y pendiente de aprobación");
             response.put(KEY_DATA, pasantia);
             
             return ResponseEntity.status(HttpStatus.CREATED)
@@ -199,6 +203,48 @@ public class PasantiaController {
     }
 
     /**
+     * Aprueba una pasantía pendiente cambiando su estado a PUBLICADA.
+     * Solo accesible para ADMINISTRADOR.
+     */
+    @PutMapping("/{id}/aprobar")
+    @SecurityRequirement(name = "Bearer Authentication")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ResponseEntity<Map<String, Object>> aprobarPasantia(@PathVariable Integer id) {
+        try {
+            securityService.validarEsAdministrador();
+
+            ActualizarEstadoPasantiaDTO estadoDTO = new ActualizarEstadoPasantiaDTO();
+            estadoDTO.setEstado(EstadoPasantia.PUBLICADA);
+
+            PasantiaResponseDTO pasantia = pasantiaService.actualizarEstado(id, estadoDTO);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put(KEY_CODIGO, 0);
+            response.put(KEY_MENSAJE, "Pasantía aprobada y publicada exitosamente");
+            response.put(KEY_DATA, pasantia);
+
+            return ResponseEntity.ok()
+                    .header(HEADER_CONTENT_TYPE, CONTENT_TYPE_JSON_UTF8)
+                    .body(response);
+        } catch (SecurityException | AccessDeniedException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put(KEY_CODIGO, -1);
+            errorResponse.put(KEY_MENSAJE, e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put(KEY_CODIGO, -1);
+            errorResponse.put(KEY_MENSAJE, e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put(KEY_CODIGO, -1);
+            errorResponse.put(KEY_MENSAJE, "Error al aprobar la pasantía: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    /**
      * Finaliza una pasantía cambiando su estado a FINALIZADA.
      * 
      * <p>Accesible para:
@@ -212,13 +258,10 @@ public class PasantiaController {
      */
     @PutMapping("/{id}/finalizar")
     @SecurityRequirement(name = "Bearer Authentication")
-    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'EMPRESA')")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<Map<String, Object>> finalizarPasantia(@PathVariable Integer id) {
         try {
-            // Validar permisos: admin puede finalizar cualquiera, empresa solo las suyas
-            if (!securityService.esAdministrador()) {
-                securityService.validarPermisoModificarPasantia(id);
-            }
+            securityService.validarEsAdministrador();
             
             // Crear DTO para actualizar estado a FINALIZADA
             ActualizarEstadoPasantiaDTO estadoDTO = new ActualizarEstadoPasantiaDTO();
@@ -286,5 +329,20 @@ public class PasantiaController {
             errorResponse.put(KEY_DATA, null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
+    }
+
+    private boolean puedeVerPostulantesDePasantia(PasantiaDetalleDTO pasantia) {
+        try {
+            if (securityService.esAdministrador()) {
+                return true;
+            }
+            if (securityService.esEmpresa() && pasantia.getEmpresa() != null) {
+                var empresa = securityService.getEmpresaDelUsuario();
+                return empresa != null && empresa.getIdEmpresa().equals(pasantia.getEmpresa().getIdEmpresa());
+            }
+        } catch (Exception ignored) {
+            // Usuario anónimo o sin empresa asignada
+        }
+        return false;
     }
 }

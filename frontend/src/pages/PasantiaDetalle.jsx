@@ -31,6 +31,7 @@ export default function PasantiaDetalle() {
   const [user, setUser] = useState(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [studentId, setStudentId] = useState(null);
@@ -160,7 +161,7 @@ export default function PasantiaDetalle() {
 
   useEffect(() => {
     async function loadPostulacion() {
-      if (!id || !pasantia) return;
+      if (!id || !pasantia || !userLoaded || user?.rol !== "ESTUDIANTE") return;
 
       try {
         setLoadingPostulacion(true);
@@ -198,11 +199,12 @@ export default function PasantiaDetalle() {
     }
 
     loadPostulacion();
-  }, [id, pasantia]);
+  }, [id, pasantia, user, userLoaded]);
 
   useEffect(() => {
     async function loadPostulaciones() {
-      if (!id || !pasantia) return;
+      if (!id || !pasantia || !userLoaded) return;
+      if (user?.rol !== "EMPRESA" && user?.rol !== "ADMINISTRADOR") return;
 
       const token = getStoredItem("authToken");
       if (!token) {
@@ -239,9 +241,9 @@ export default function PasantiaDetalle() {
     }
 
     loadPostulaciones();
-  }, [id, pasantia]);
+  }, [id, pasantia, user, userLoaded]);
 
-  const canViewPostulaciones = userLoaded && user?.rol !== "ESTUDIANTE";
+  const canViewPostulaciones = userLoaded && (user?.rol === "EMPRESA" || user?.rol === "ADMINISTRADOR");
 
   
   const handleConfirmarPostulacion = useCallback(async () => {
@@ -352,48 +354,6 @@ export default function PasantiaDetalle() {
         } catch (e) {
           console.error("Error fetching user postulacion:", e);
         }
-        
-        try {
-          const resPostulaciones = await fetch(`${API}/postulaciones/pasantia/${id}`, {
-            headers: {
-              Accept: "application/json;charset=UTF-8",
-              "Content-Type": "application/json;charset=UTF-8",
-              Authorization: `Bearer ${token}`
-            }
-          });
-          if (resPostulaciones.ok) {
-            const textPost = await resPostulaciones.text();
-            try {
-              const dataPost = JSON.parse(textPost);
-              if (dataPost.codigo === 0 && dataPost.data && Array.isArray(dataPost.data)) {
-                setPostulaciones(dataPost.data);
-              } else if (dataPost.codigo === 0 && !dataPost.data) {
-                setPostulaciones([]);
-              }
-            } catch (e) {
-              console.error("Error parsing postulaciones list response:", e);
-            }
-          } else if (data.data) {
-            setPostulaciones(prev => {
-              const exists = prev.some(p => p.idPostulacion === data.data.idPostulacion);
-              if (!exists) {
-                return [...prev, data.data];
-              }
-              return prev;
-            });
-          }
-        } catch (e) {
-          console.error("Error fetching postulaciones list:", e);
-          if (data.data) {
-            setPostulaciones(prev => {
-              const exists = prev.some(p => p.idPostulacion === data.data.idPostulacion);
-              if (!exists) {
-                return [...prev, data.data];
-              }
-              return prev;
-            });
-          }
-        }
       } else {
         throw new Error(data?.mensaje || "Error al registrar la postulacion");
       }
@@ -404,6 +364,41 @@ export default function PasantiaDetalle() {
       setRegistering(false);
     }
   }, [user, pasantia, postulacion, id, selectedCv, cvList, cvLoading, pushToast]);
+
+  const handleAprobarPasantia = useCallback(async () => {
+    const token = getStoredItem("authToken");
+    if (!token) {
+      pushToast("No estás autenticado.", "error");
+      return;
+    }
+    try {
+      setApproving(true);
+      const res = await fetch(`${API}/pasantias/${id}/aprobar`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
+      const data = await safeJson(res);
+      if (!res.ok) {
+        throw new Error(data?.mensaje || `HTTP ${res.status}`);
+      }
+      setPasantia(prev => prev ? { ...prev, estado: "PUBLICADA", aceptaPostulaciones: true } : prev);
+      pushToast("Pasantía aprobada y publicada exitosamente");
+    } catch (err) {
+      pushToast(err.message || "Error al aprobar la pasantía", "error");
+    } finally {
+      setApproving(false);
+    }
+  }, [id, pushToast]);
+
+  const getBadgeStyle = (estado) => {
+    if (estado === 'ACEPTADO') return { backgroundColor: '#dcfce7', color: '#166534', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontWeight: 600 };
+    if (estado === 'RECHAZADO') return { backgroundColor: '#fee2e2', color: '#991b1b', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontWeight: 600 };
+    // default POSTULADO
+    return { backgroundColor: '#fff7ed', color: '#c2410c', padding: '0.25rem 0.5rem', borderRadius: '0.375rem', fontWeight: 600 };
+  };
 
 
   if (loading) {
@@ -481,16 +476,40 @@ export default function PasantiaDetalle() {
           </article>
 
           <aside>
-              {/* Button to edit pasantia - only for EMPRESA owner */}
-              {user && user.rol === "EMPRESA" && pasantia.empresa?.email === user.email && (
+              {/* Button to edit pasantia - only for EMPRESA owner when PENDIENTE_DE_APROBACION */}
+              {user && user.rol === "EMPRESA" && pasantia.empresa?.email?.toLowerCase() === user.email?.toLowerCase() && (
                 <div className="job-card" style={{ padding: "1.5rem", marginBottom: "1rem" }}>
                   <h3 style={{ fontSize: "1.1em", marginBottom: "1rem" }}>Editar Pasantía</h3>
+                  {pasantia.estado === "PENDIENTE_DE_APROBACION" ? (
+                    <button
+                      className="btn"
+                      onClick={() => navigate(`/editar-pasantia/${id}`)}
+                      style={{ width: "100%", backgroundColor: "#eab308" }}
+                    >
+                      Editar Pasantía
+                    </button>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: "0.9em", color: "#6b7280" }}>
+                      Esta pasantía ya fue {pasantia.estado === "PUBLICADA" ? "publicada" : "finalizada"} y no puede modificarse.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Button to approve pasantia - only for ADMINISTRADOR when PENDIENTE_DE_APROBACION */}
+              {user && user.rol === "ADMINISTRADOR" && pasantia.estado === "PENDIENTE_DE_APROBACION" && (
+                <div className="job-card" style={{ padding: "1.5rem", marginBottom: "1rem" }}>
+                  <h3 style={{ fontSize: "1.1em", marginBottom: "0.75rem" }}>Aprobación</h3>
+                  <p style={{ marginBottom: "1rem", fontSize: "0.9em", color: "#4b5563" }}>
+                    Esta pasantía está pendiente de aprobación.
+                  </p>
                   <button
-                    className="btn"
-                    onClick={() => navigate(`/editar-pasantia/${id}`)}
-                    style={{ width: "100%", backgroundColor: "#eab308" }}
+                    className="btn btn-primary"
+                    onClick={handleAprobarPasantia}
+                    disabled={approving}
+                    style={{ width: "100%" }}
                   >
-                    Editar Pasantía
+                    {approving ? "Aprobando..." : "Aprobar y Publicar"}
                   </button>
                 </div>
               )}
@@ -509,6 +528,30 @@ export default function PasantiaDetalle() {
                     style={{ width: "100%" }}
                   >
                     {registering ? "Registrando..." : "Postularse"}
+                  </button>
+                </div>
+              )}
+
+              {user && user.rol === "ESTUDIANTE" && postulacion && (
+                <div className="job-card" style={{ padding: "1.5rem", marginBottom: "1rem" }}>
+                  <h3 style={{ fontSize: "1.1em", marginBottom: "1rem" }}>Tu Postulación:</h3>
+                  <div style={{ marginBottom: "0.5rem", fontSize: "0.95em" }}>
+                    Estado: <span style={getBadgeStyle(postulacion.estado)}>{postulacion.estado === 'POSTULADO' ? 'Ya estás postulado' : (postulacion.estado === 'ACEPTADO' ? 'Aceptado' : (postulacion.estado === 'RECHAZADO' ? 'Rechazado' : postulacion.estado))}</span>
+                  </div>
+                  <div style={{ marginBottom: "0.75rem", color: "#374151", fontSize: "0.9em" }}>
+                    Fecha de postulación: {postulacion?.fechaPostulacion ? new Date(postulacion.fechaPostulacion).toLocaleDateString() : '-'}
+                  </div>
+                  {postulacion?.nombreArchivoCv && (
+                    <div style={{ marginBottom: "0.75rem", color: "#374151", fontSize: "0.9em" }}>
+                      CV adjunto: <strong>{postulacion.nombreArchivoCv}</strong>
+                    </div>
+                  )}
+                  <button
+                    className="btn"
+                    disabled
+                    style={{ width: "100%", backgroundColor: "#f3f4f6", color: "#6b7280", cursor: "not-allowed", border: "1px solid #e5e7eb" }}
+                  >
+                    Ya te has postulado a esta oferta
                   </button>
                 </div>
               )}
@@ -539,11 +582,11 @@ export default function PasantiaDetalle() {
             <div className="job-card" style={{ padding: "1.5rem", marginBottom: "1rem" }}>
               <h3 style={{ fontSize: "1.1em", marginBottom: "1rem" }}>Información</h3>
               <dl style={{ display: "grid", gap: "0.75rem" }}>
-                {user?.rol === "ADMINISTRADOR" && (
+                {(user?.rol === "ADMINISTRADOR" || user?.rol === "EMPRESA") && (
                   <div>
                     <dt style={{ fontWeight: "bold", marginBottom: "0.25rem" }}>Estado</dt>
                     <dd>
-                      <span className="badge">{pasantia.estado}</span>
+                      <span className="badge">{pasantia.estado?.replaceAll("_", " ")}</span>
                     </dd>
                   </div>
                 )}

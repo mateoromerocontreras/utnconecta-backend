@@ -33,24 +33,6 @@ export default function RegistrarUsuario() {
   const userInfo = storedUserInfo ? JSON.parse(storedUserInfo) : {};
   const isAdmin = userInfo.rol === "ADMINISTRADOR";
 
-  // Si no es administrador, mostrar mensaje de acceso denegado
-  if (!isAdmin) {
-    return (
-      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
-        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
-        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
-          No tienes permisos para acceder a esta sección. Solo los administradores pueden gestionar usuarios.
-        </p>
-        <button 
-          className="btn btn-primary"
-          onClick={() => window.location.href = "/"}
-        >
-          Volver al Inicio
-        </button>
-      </div>
-    );
-  }
-
   // Estados para las diferentes vistas
   const [activeTab, setActiveTab] = useState("consultar"); // consultar, registrar, modificar
   
@@ -99,10 +81,10 @@ export default function RegistrarUsuario() {
 
   // Cargar usuarios al montar el componente
   useEffect(() => {
-    if (activeTab === "consultar") {
+    if (isAdmin && activeTab === "consultar") {
       loadUsuarios();
     }
-  }, [activeTab]);
+  }, [isAdmin, activeTab]);
 
   // Función para cargar todos los usuarios
   const loadUsuarios = async (nombre = "") => {
@@ -365,6 +347,23 @@ export default function RegistrarUsuario() {
     setConfirmDelete({ open: false, user: null, loading: false });
   };
 
+  if (!isAdmin) {
+    return (
+      <div className="container" style={{ padding: "50px 20px", textAlign: "center" }}>
+        <h2 style={{ color: "#dc3545", marginBottom: "20px" }}>Acceso Denegado</h2>
+        <p style={{ fontSize: "18px", color: "#666", marginBottom: "30px" }}>
+          No tienes permisos para acceder a esta sección. Solo los administradores pueden gestionar usuarios.
+        </p>
+        <button 
+          className="btn btn-primary"
+          onClick={() => window.location.href = "/"}
+        >
+          Volver al Inicio
+        </button>
+      </div>
+    );
+  }
+
   return (
     <section className="registrar-usuario-page">
       <div className="container">
@@ -394,7 +393,11 @@ export default function RegistrarUsuario() {
             </button>
             <button 
               className={`tab ${activeTab === "registrar" ? "active" : ""}`}
-              onClick={() => setActiveTab("registrar")}
+              onClick={() => {
+                setFormData({ username: "", email: "", password: "", rol: "" });
+                setErrors({});
+                setActiveTab("registrar");
+              }}
             >
               Registrar usuario
             </button>
@@ -492,7 +495,7 @@ export default function RegistrarUsuario() {
           {/* Contenido de Registrar usuario */}
           {activeTab === "registrar" && (
             <div className="tab-content">
-              <form className="user-form" onSubmit={handleSubmit}>
+              <form className="user-form" onSubmit={handleSubmit} autoComplete="off">
                 <div className="form-group">
                   <label htmlFor="username" className="form-label">
                     Username *
@@ -500,11 +503,12 @@ export default function RegistrarUsuario() {
                   <input
                     type="text"
                     id="username"
-                    name="username"
+                    name="new-user-username"
                     className={`form-input ${errors.username ? 'error' : ''}`}
                     value={formData.username}
-                    onChange={handleInputChange}
+                    onChange={(e) => handleInputChange({ target: { name: "username", value: e.target.value } })}
                     placeholder="Ingrese el username"
+                    autoComplete="off"
                     disabled={loading}
                   />
                   {errors.username && <span className="error-text">{errors.username}</span>}
@@ -517,11 +521,12 @@ export default function RegistrarUsuario() {
                   <input
                     type="email"
                     id="email"
-                    name="email"
+                    name="new-user-email"
                     className={`form-input ${errors.email ? 'error' : ''}`}
                     value={formData.email}
-                    onChange={handleInputChange}
+                    onChange={(e) => handleInputChange({ target: { name: "email", value: e.target.value } })}
                     placeholder="usuario@ejemplo.com"
+                    autoComplete="off"
                     disabled={loading}
                   />
                   {errors.email && <span className="error-text">{errors.email}</span>}
@@ -534,11 +539,12 @@ export default function RegistrarUsuario() {
                   <input
                     type="password"
                     id="password"
-                    name="password"
+                    name="new-user-password"
                     className={`form-input ${errors.password ? 'error' : ''}`}
                     value={formData.password}
-                    onChange={handleInputChange}
+                    onChange={(e) => handleInputChange({ target: { name: "password", value: e.target.value } })}
                     placeholder="Mínimo 8 caracteres, 1 minúscula, 1 número"
+                    autoComplete="new-password"
                     disabled={loading}
                   />
                   {errors.password && <span className="error-text">{errors.password}</span>}
@@ -691,7 +697,7 @@ export default function RegistrarUsuario() {
             <h3>Confirmar Eliminación</h3>
             <p>
               ¿Está seguro que desea eliminar al usuario{' '}
-              <strong>{confirmDelete.user?.nombre} {confirmDelete.user?.apellido}</strong>?
+              <strong>{confirmDelete.user?.username || confirmDelete.user?.email}</strong>?
             </p>
             <p className="warning-text">Esta acción no se puede deshacer.</p>
             <div className="modal-actions">

@@ -103,6 +103,7 @@ export default function Empresas() {
 
   // confirmación
   const [confirm, setConfirm] = useState({ open: false, id: null, loading: false, nombre: "" });
+  const [selectedEmpresa, setSelectedEmpresa] = useState(null);
 
   async function load() {
     try {
@@ -294,7 +295,7 @@ export default function Empresas() {
                     </div>
 
                     <div className="emp-actions">
-                      <button className="btn btn-primary " onClick={() => alert("Perfil aún no implementado")}>
+                      <button className="btn btn-primary " onClick={() => setSelectedEmpresa(e)}>
                         Ver perfil
                       </button>
                       {(e.emailContacto || e.email) && (
@@ -333,6 +334,72 @@ export default function Empresas() {
         onCancel={() => setConfirm({ open: false, id: null, loading: false, nombre: "" })}
         loading={confirm.loading}
       />
+
+      {/* Modal Perfil de Empresa */}
+      {selectedEmpresa && (
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSelectedEmpresa(null)}
+        >
+          <div className="modal" onClick={(ev) => ev.stopPropagation()} style={{ maxWidth: "520px", width: "92%" }}>
+            <h3 className="modal-title">
+              {selectedEmpresa.nombre || selectedEmpresa.razonSocial || "Perfil de Empresa"}
+            </h3>
+            <div style={{ display: "grid", gap: "0.6rem", margin: "1rem 0", fontSize: "0.95rem" }}>
+              {selectedEmpresa.razonSocial && (
+                <div><strong>Razón social:</strong> {selectedEmpresa.razonSocial}</div>
+              )}
+              {selectedEmpresa.cuit && (
+                <div><strong>CUIT:</strong> {selectedEmpresa.cuit}</div>
+              )}
+              <div>
+                <strong>Ciudad:</strong> {selectedEmpresa.ciudad || "No especificada"}
+              </div>
+              {(selectedEmpresa.calle || selectedEmpresa.nroCalle || selectedEmpresa.barrio) && (
+                <div>
+                  <strong>Dirección:</strong>{" "}
+                  {[
+                    selectedEmpresa.calle,
+                    selectedEmpresa.nroCalle,
+                    selectedEmpresa.piso ? `Piso ${selectedEmpresa.piso}` : "",
+                    selectedEmpresa.departamento ? `Depto ${selectedEmpresa.departamento}` : "",
+                    selectedEmpresa.barrio ? `(${selectedEmpresa.barrio})` : ""
+                  ].filter(Boolean).join(" ")}
+                </div>
+              )}
+              <div>
+                <strong>Email de contacto:</strong>{" "}
+                {selectedEmpresa.emailContacto || selectedEmpresa.email ? (
+                  <a href={`mailto:${selectedEmpresa.emailContacto || selectedEmpresa.email}`} className="link">
+                    {selectedEmpresa.emailContacto || selectedEmpresa.email}
+                  </a>
+                ) : (
+                  <span className="muted">No especificado</span>
+                )}
+              </div>
+              <div>
+                <strong>Estado:</strong>{" "}
+                {selectedEmpresa.activo === false ? "Inactiva" : "Activa"}
+              </div>
+            </div>
+            <div className="modal-actions">
+              {(selectedEmpresa.emailContacto || selectedEmpresa.email) && (
+                <a
+                  href={`mailto:${selectedEmpresa.emailContacto || selectedEmpresa.email}`}
+                  className="btn btn-secondary"
+                >
+                  Contactar
+                </a>
+              )}
+              <button className="btn btn-primary" onClick={() => setSelectedEmpresa(null)}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

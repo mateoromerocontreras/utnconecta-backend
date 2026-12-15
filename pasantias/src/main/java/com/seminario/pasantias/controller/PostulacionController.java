@@ -67,6 +67,11 @@ public class PostulacionController {
             response.put(KEY_DATA, postulacion);
 
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } catch (SecurityException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put(KEY_CODIGO, -1);
+            errorResponse.put(KEY_MENSAJE, e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
         } catch (Exception e) {
             log.warn("{}\nPOSTULACION - Error al registrar. estudianteId={}, pasantiaId={}, error={}\n{}",
                     SEP,
@@ -99,6 +104,12 @@ public class PostulacionController {
             response.put(KEY_DATA, postulacion);
 
             return ResponseEntity.ok(response);
+        } catch (SecurityException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put(KEY_CODIGO, -1);
+            errorResponse.put(KEY_MENSAJE, e.getMessage());
+            errorResponse.put(KEY_DATA, null);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
         } catch (Exception e) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put(KEY_CODIGO, -1);
@@ -229,7 +240,7 @@ public class PostulacionController {
 
     @GetMapping("/{id}")
     @SecurityRequirement(name = "Bearer Authentication")
-    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ESTUDIANTE')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'ESTUDIANTE', 'EMPRESA')")
     public ResponseEntity<Map<String, Object>> obtenerPostulacionPorId(@PathVariable Integer id) {
         try {
             com.seminario.pasantias.dto.response.PostulacionDetalleDTO postulacion = postulacionService.obtenerPostulacionPorId(id);
@@ -239,6 +250,12 @@ public class PostulacionController {
             response.put(KEY_MENSAJE, "Postulación encontrada");
             response.put(KEY_DATA, postulacion);
             return ResponseEntity.ok(response);
+        } catch (SecurityException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put(KEY_CODIGO, -1);
+            errorResponse.put(KEY_MENSAJE, e.getMessage());
+            errorResponse.put(KEY_DATA, null);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
         } catch (IllegalArgumentException e) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put(KEY_CODIGO, -1);

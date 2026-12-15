@@ -42,7 +42,7 @@ public class PasantiaMapperUtil {
         if (dto.getEstado() != null) {
             pasantia.setEstado(dto.getEstado());
         } else {
-            pasantia.setEstado(EstadoPasantia.PUBLICADA);
+            pasantia.setEstado(EstadoPasantia.PENDIENTE_DE_APROBACION);
         }
 
         // La empresa y carreras se setean por separado en el servicio
@@ -139,6 +139,20 @@ public class PasantiaMapperUtil {
         dto.setAceptaPostulaciones(
                 pasantia.getEstado() == EstadoPasantia.PUBLICADA
         );
+
+        // Carreras asociadas
+        if (pasantia.getCarreras() != null && !pasantia.getCarreras().isEmpty()) {
+            List<CarreraSimpleDTO> carrerasDto = pasantia.getCarreras().stream()
+                    .map(carrera -> {
+                        CarreraSimpleDTO cDto = new CarreraSimpleDTO();
+                        cDto.setIdCarrera(carrera.getId());
+                        cDto.setNombre(carrera.getNombre());
+                        cDto.setCodigo(carrera.getNombre());
+                        return cDto;
+                    })
+                    .toList();
+            dto.setCarreras(carrerasDto);
+        }
 
         return dto;
     }

@@ -176,6 +176,31 @@ export default function CompletarPerfil() {
     }
   };
 
+  const handleDownloadCv = async (cvId, nombreArchivo) => {
+    const token = getStoredItem("authToken");
+    if (!token || !cvId) return;
+    try {
+      setCvError("");
+      const res = await fetch(`${API}/cvs/descargarCV/${cvId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) {
+        throw new Error(`No se pudo descargar el CV (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nombreArchivo || `cv-${cvId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setCvError(err.message || "Error al descargar el CV");
+    }
+  };
+
   const handleDeleteCv = async (cvId) => {
     const token = getStoredItem("authToken");
     if (!token || !cvId) return;
@@ -255,7 +280,7 @@ export default function CompletarPerfil() {
       const userInfoStr = getStoredItem("userInfo");
       const userInfo = JSON.parse(userInfoStr);
 
-      const response = await fetch(`${API}/estudiantes/completarPerfil?email=${userInfo.email}`, {
+      const response = await fetch(`${API}/estudiantes/completarPerfil?email=${encodeURIComponent(userInfo.email)}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -525,14 +550,13 @@ export default function CompletarPerfil() {
                         )}
                       </div>
                       <div className="cv-actions">
-                        <a
+                        <button
+                          type="button"
                           className="btn btn-outline"
-                          href={`${API}/cvs/descargarCV/${cv.idCv}`}
-                          target="_blank"
-                          rel="noreferrer"
+                          onClick={() => handleDownloadCv(cv.idCv, cv.nombreArchivo)}
                         >
                           Descargar
-                        </a>
+                        </button>
                         <button
                           type="button"
                           className="btn btn-danger"

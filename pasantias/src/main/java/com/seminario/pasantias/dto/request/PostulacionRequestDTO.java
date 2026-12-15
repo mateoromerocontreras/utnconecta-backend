@@ -56,6 +56,12 @@ public class PostulacionRequestDTO {
     private Integer idEstudiante;
 
     /**
+     * ID del CV adjunto a la postulación (opcional)
+     */
+    @Positive(message = "El ID del CV debe ser positivo")
+    private Integer idCv;
+
+    /**
      * Valida que si hay fecha de inicio de contrato, también haya duración
      */
     @AssertTrue(message = "Si hay fecha de inicio de contrato, debe especificarse la duración")

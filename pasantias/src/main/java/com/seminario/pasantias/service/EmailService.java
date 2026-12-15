@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
  * </ul>
  */
 @Service
-@Profile("dev")
+@Profile("!test")
 @RequiredArgsConstructor
 @Slf4j
 public class EmailService implements EmailSender {

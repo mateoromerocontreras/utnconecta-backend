@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useEffect, useState } from "react";
+import NotificationBell from "./NotificationBell.jsx";
 import "../styles/admin-layout.css";
 
 const navItems = [
@@ -7,6 +8,7 @@ const navItems = [
   { to: "/empresas", label: "Empresas" },
   { to: "/carreras", label: "Carreras" },
   { to: "/administrar-usuarios", label: "Gestion de usuarios" },
+  { to: "/reportes", label: "Reportes" },
 ];
 
 export default function AdminSidebar({ user }) {
@@ -72,9 +74,12 @@ export default function AdminSidebar({ user }) {
 
         <div className="admin-sidebar__account">
           <p className="admin-sidebar__nav-label">Cuenta</p>
-          <NavLink to="/perfil" className={renderLinkClass} end>
-            Perfil
-          </NavLink>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+            <NavLink to="/perfil" className={renderLinkClass} end style={{ flex: 1 }}>
+              Perfil
+            </NavLink>
+            <NotificationBell align="sidebar" />
+          </div>
         </div>
       </div>
     </aside>

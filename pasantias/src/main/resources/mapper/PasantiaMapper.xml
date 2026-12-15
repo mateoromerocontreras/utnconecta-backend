@@ -114,7 +114,7 @@
                 ORDER BY p.ciudad
             </when>
             <otherwise>
-                ORDER BY p.fecha_publicacion DESC
+                ORDER BY p.fecha_publicacion
             </otherwise>
         </choose>
         <if test="direccion != null and direccion == 'ASC'">
@@ -124,7 +124,8 @@
             DESC
         </if>
         <if test="pagina != null and tamanio != null">
-            LIMIT #{tamanio} OFFSET #{pagina}
+            <bind name="offset" value="pagina * tamanio"/>
+            LIMIT #{tamanio} OFFSET #{offset}
         </if>
     </select>
 

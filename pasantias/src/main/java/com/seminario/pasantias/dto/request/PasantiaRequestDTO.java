@@ -48,9 +48,9 @@ public class PasantiaRequestDTO {
     private String modalidad;
 
     /**
-     * Monto de la asignación/estímulo (opcional, debe ser positivo si se proporciona)
+     * Monto de la asignación/estímulo (opcional, debe ser mayor o igual a 0)
      */
-    @DecimalMin(value = "0.0", inclusive = false, message = "La asignación debe ser mayor a 0")
+    @DecimalMin(value = "0.0", inclusive = true, message = "La asignación no puede ser negativa")
     private Float asignacionEstimulo;
 
     /**
@@ -62,10 +62,9 @@ public class PasantiaRequestDTO {
     private Integer cantidadDePasantes;
 
     /**
-     * Fecha de publicación (obligatorio, no puede ser en el pasado)
+     * Fecha de publicación (obligatorio)
      */
     @NotNull(message = "La fecha de publicación es obligatoria")
-    @FutureOrPresent(message = "La fecha de publicación no puede ser en el pasado")
     private LocalDate fechaPublicacion;
 
     /**
@@ -76,7 +75,7 @@ public class PasantiaRequestDTO {
     private LocalDate fechaCaducidad;
 
     /**
-     * Estado inicial de la pasantía (opcional, por defecto PUBLICADA)
+     * Estado inicial de la pasantía (opcional, por defecto PENDIENTE_DE_APROBACION)
      */
     private EstadoPasantia estado;
 

@@ -75,6 +75,12 @@ public class PostulacionDetalleDTO {
     private String observaciones;
 
     /**
+     * CV adjunto a la postulación (opcional)
+     */
+    private Integer idCv;
+    private String nombreArchivoCv;
+
+    /**
      * DTO simple para representar una Pasantía
      */
     @Data

@@ -39,32 +39,25 @@ export default function PostulacionDetalle() {
 
   const storedUserInfo = getStoredItem("userInfo");
   const userInfo = storedUserInfo ? JSON.parse(storedUserInfo) : null;
-  const isStudent = userInfo?.rol === "ESTUDIANTE";
+  const isAuthorized = userInfo?.rol === "EMPRESA" || userInfo?.rol === "ADMINISTRADOR";
 
-  if (isStudent) {
-    return (
-      <section className="pasantias-page">
-        <div className="container">
-          <div className="job-card" style={{ padding: "1.5rem", textAlign: "center" }}>
-            <h2 style={{ marginBottom: "8px" }}>Acceso restringido</h2>
-            <p className="muted" style={{ marginBottom: "16px" }}>
-              Solo administradores o empresas pueden ver las postulaciones.
-            </p>
-            <button className="btn btn-primary" onClick={() => navigate("/pasantias")}>
-              Volver a pasantÃ­as
-            </button>
-          </div>
-        </div>
-      </section>
-    );
-  }
+  const tomorrowStr = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split("T")[0];
+  }, []);
 
   useEffect(() => {
+    if (!isAuthorized || !pasantiaId) {
+      setLoading(false);
+      return;
+    }
+
     async function load() {
       try {
         setLoading(true);
         setError("");
-        const token = localStorage.getItem("authToken") || sessionStorage.getItem("authToken");
+        const token = getStoredItem("authToken");
         
         const headers = {
           Accept: "application/json;charset=UTF-8",
@@ -75,10 +68,16 @@ export default function PostulacionDetalle() {
           headers.Authorization = `Bearer ${token}`;
         }
 
-        // Fetch all postulaciones for the pasantia
-        const resPostulaciones = await fetch(`${API}/postulaciones/pasantia/${pasantiaId}`, {
-          headers
-        });
+        // Fetch pasantia details and postulaciones in parallel
+        const [resPostulaciones, resPasantia] = await Promise.all([
+          fetch(`${API}/postulaciones/pasantia/${pasantiaId}`, { headers }),
+          fetch(`${API}/pasantias/${pasantiaId}`, { headers })
+        ]);
+
+        if (resPasantia.ok) {
+          const textPasantia = await resPasantia.text();
+          setPasantia(JSON.parse(textPasantia));
+        }
 
         if (!resPostulaciones.ok) {
           throw new Error(`HTTP ${resPostulaciones.status}`);
@@ -89,23 +88,6 @@ export default function PostulacionDetalle() {
         
         if (dataPostulaciones.codigo === 0 && dataPostulaciones.data && Array.isArray(dataPostulaciones.data)) {
           setPostulaciones(dataPostulaciones.data);
-          
-          // Fetch pasantia details if we have postulaciones
-          if (dataPostulaciones.data.length > 0) {
-            const pasantiaIdFromPost = dataPostulaciones.data[0].idPasantia;
-            const resPasantia = await fetch(`${API}/pasantias/${pasantiaIdFromPost}`, {
-              headers: {
-                Accept: "application/json;charset=UTF-8",
-                "Content-Type": "application/json;charset=UTF-8"
-              }
-            });
-            
-            if (resPasantia.ok) {
-              const textPasantia = await resPasantia.text();
-              const dataPasantia = JSON.parse(textPasantia);
-              setPasantia(dataPasantia);
-            }
-          }
         } else {
           setPostulaciones([]);
         }
@@ -116,10 +98,32 @@ export default function PostulacionDetalle() {
       }
     }
 
-    if (pasantiaId) {
-      load();
+    load();
+  }, [pasantiaId, isAuthorized]);
+
+  const handleDownloadCv = async (cvId, nombreArchivo) => {
+    const token = getStoredItem("authToken");
+    if (!token || !cvId) return;
+    try {
+      const res = await fetch(`${API}/cvs/descargarCV/${cvId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) {
+        throw new Error(`No se pudo descargar el CV (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nombreArchivo || `cv-${cvId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      pushToast(err.message || "Error al descargar el CV", "error");
     }
-  }, [pasantiaId]);
+  };
 
   const handleAction = async (e) => {
     e.preventDefault();
@@ -132,6 +136,11 @@ export default function PostulacionDetalle() {
     if (actionType === "ACEPTADO" || actionType === "FINALIZADA") {
       if (!actionForm.fechaInicioContrato || !actionForm.duracionMeses) {
         setActionError("La fecha de inicio de contrato y la duración en meses son obligatorias.");
+        return;
+      }
+      const meses = parseInt(actionForm.duracionMeses, 10);
+      if (Number.isNaN(meses) || meses < 1 || meses > 24) {
+        setActionError("La duración debe estar entre 1 y 24 meses.");
         return;
       }
     }
@@ -147,7 +156,7 @@ export default function PostulacionDetalle() {
         estado: actionType,
         observaciones: actionForm.observaciones || null,
         fechaInicioContrato: actionForm.fechaInicioContrato || null,
-        duracionMeses: actionForm.duracionMeses ? parseInt(actionForm.duracionMeses) : null
+        duracionMeses: actionForm.duracionMeses ? parseInt(actionForm.duracionMeses, 10) : null
       };
 
       const res = await fetch(url, {
@@ -163,8 +172,16 @@ export default function PostulacionDetalle() {
       if (res.ok && data.codigo === 0) {
         pushToast(`Postulación ${actionType.toLowerCase()} exitosamente.`, "success");
         setModalOpen(false);
-        // Refresh postulaciones
-        setPostulaciones(curr => curr.map(p => p.idPostulacion === selectedPostulacionId ? { ...p, estado: actionType, observaciones: payload.observaciones || p.observaciones } : p));
+        setPostulaciones(curr => curr.map(p => p.idPostulacion === selectedPostulacionId ? {
+          ...p,
+          estado: actionType,
+          observaciones: payload.observaciones || p.observaciones,
+          fechaInicioContrato: payload.fechaInicioContrato || p.fechaInicioContrato,
+          duracionMeses: payload.duracionMeses || p.duracionMeses
+        } : p));
+        if (actionType === "FINALIZADA") {
+          setPasantia(curr => curr ? { ...curr, estado: "FINALIZADA" } : curr);
+        }
       } else {
         setActionError(data.mensaje || "Error al actualizar postulación");
       }
@@ -211,6 +228,24 @@ export default function PostulacionDetalle() {
       });
   }, [postulaciones, search, estadoFilter]);
 
+  if (!isAuthorized) {
+    return (
+      <section className="pasantias-page">
+        <div className="container">
+          <div className="job-card" style={{ padding: "1.5rem", textAlign: "center" }}>
+            <h2 style={{ marginBottom: "8px" }}>Acceso restringido</h2>
+            <p className="muted" style={{ marginBottom: "16px" }}>
+              Solo administradores o empresas pueden ver las postulaciones.
+            </p>
+            <button className="btn btn-primary" onClick={() => navigate("/pasantias")}>
+              Volver a pasantías
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (loading) {
     return (
       <section className="pasantias-page">
@@ -230,7 +265,7 @@ export default function PostulacionDetalle() {
           <div className="emp-alert error">
             {error}
             <button className="link" onClick={() => navigate("/pasantias")}>
-              Volver a pasantÃ­as
+              Volver a pasantías
             </button>
           </div>
         </div>
@@ -240,10 +275,10 @@ export default function PostulacionDetalle() {
 
   const getEstadoBadgeClass = (estado) => {
     const estadoLower = estado?.toLowerCase() || "";
-    if (estadoLower.includes("pendiente")) return "badge warning";
-    if (estadoLower.includes("publicada") || estadoLower.includes("cubierta")) return "badge success";
-    if (estadoLower.includes("finalizada")) return "badge";
-    if (estadoLower.includes("borrador")) return "badge";
+    if (estadoLower === "postulado") return "badge warning";
+    if (estadoLower === "aceptado" || estadoLower === "publicada") return "badge success";
+    if (estadoLower === "rechazado") return "badge danger";
+    if (estadoLower === "finalizada") return "badge";
     return "badge";
   };
 
@@ -263,12 +298,12 @@ export default function PostulacionDetalle() {
             onClick={() => navigate(`/pasantias/${pasantiaId}`)}
             style={{ marginBottom: "1rem" }}
           >
-            <span aria-hidden="true">&#8592;</span> Volver a Pasantia
+            <span aria-hidden="true">&#8592;</span> Volver a Pasantía
           </button>
           <h1>Postulaciones</h1>
           {pasantia && (
             <p className="muted">
-              {pasantia.titulo} Â· {postulaciones.length} {postulaciones.length === 1 ? "postulaciÃ³n" : "postulaciones"}
+              {pasantia.titulo} · {postulaciones.length} {postulaciones.length === 1 ? "postulación" : "postulaciones"}
             </p>
           )}
         </header>
@@ -285,7 +320,7 @@ export default function PostulacionDetalle() {
             </div>
             {pasantia?.estado && (
               <div className="summary-card">
-                <div className="summary-label">Estado de pasantÃ­a</div>
+                <div className="summary-label">Estado de pasantía</div>
                 <span className={getEstadoBadgeClass(pasantia.estado)}>{pasantia.estado}</span>
               </div>
             )}
@@ -317,7 +352,7 @@ export default function PostulacionDetalle() {
           <div className="job-card" style={{ padding: "1.5rem", marginBottom: "1.5rem" }}>
             <div className="pasantia-head">
               <div>
-                <p className="muted" style={{ marginBottom: "6px" }}>PasantÃ­a</p>
+                <p className="muted" style={{ marginBottom: "6px" }}>Pasantía</p>
                 <h2 style={{ fontSize: "1.1rem", margin: 0 }}>{pasantia.titulo}</h2>
               </div>
               {pasantia.estado && (
@@ -351,7 +386,7 @@ export default function PostulacionDetalle() {
           <div className="job-card" style={{ padding: "2rem", textAlign: "center" }}>
             <p style={{ marginBottom: "0.3rem" }}>
               {postulaciones.length === 0
-                ? "No hay postulaciones para esta pasantÃ­a."
+                ? "No hay postulaciones para esta pasantía."
                 : "No se encontraron postulaciones con ese filtro."}
             </p>
             {postulaciones.length > 0 && (
@@ -369,7 +404,7 @@ export default function PostulacionDetalle() {
                     <h3 className="postulacion-card__title">
                       {postulacion.nombreEstudiante} {postulacion.apellidoEstudiante}
                     </h3>
-                    <p className="muted">PostulaciÃ³n #{postulacion.idPostulacion}</p>
+                    <p className="muted">Postulación #{postulacion.idPostulacion}</p>
                   </div>
                   <span className={getEstadoBadgeClass(postulacion.estado)}>
                     {postulacion.estado || "Sin estado"}
@@ -378,9 +413,9 @@ export default function PostulacionDetalle() {
 
                 <div className="postulacion-card__grid">
                   <section>
-                    <h4>Datos de la postulaciÃ³n</h4>
+                    <h4>Datos de la postulación</h4>
                     <dl>
-                      <dt>Fecha de postulaciÃ³n</dt>
+                      <dt>Fecha de postulación</dt>
                       <dd>{formatDate(postulacion.fechaPostulacion)}</dd>
                       {postulacion.fechaInicioContrato && (
                         <>
@@ -390,7 +425,7 @@ export default function PostulacionDetalle() {
                       )}
                       {postulacion.duracionMeses && (
                         <>
-                          <dt>DuraciÃ³n</dt>
+                          <dt>Duración</dt>
                           <dd>{postulacion.duracionMeses} meses</dd>
                         </>
                       )}
@@ -400,6 +435,20 @@ export default function PostulacionDetalle() {
                           <dd style={{ whiteSpace: "pre-wrap" }}>{postulacion.observaciones}</dd>
                         </>
                       )}
+                      <dt>Currículum</dt>
+                      <dd>
+                        {postulacion.idCv ? (
+                          <button
+                            type="button"
+                            className="btn btn-outline sm"
+                            onClick={() => handleDownloadCv(postulacion.idCv, postulacion.nombreArchivoCv)}
+                          >
+                            Descargar CV ({postulacion.nombreArchivoCv || `CV #${postulacion.idCv}`})
+                          </button>
+                        ) : (
+                          <span className="muted">Sin CV adjunto</span>
+                        )}
+                      </dd>
                     </dl>
                   </section>
 
@@ -414,13 +463,13 @@ export default function PostulacionDetalle() {
                       )}
                       {postulacion.telefonoEstudiante && (
                         <>
-                          <dt>TelÃ©fono celular</dt>
+                          <dt>Teléfono celular</dt>
                           <dd><a href={`tel:${postulacion.telefonoEstudiante}`}>{postulacion.telefonoEstudiante}</a></dd>
                         </>
                       )}
                       {postulacion.telefonoFijoEstudiante && (
                         <>
-                          <dt>TelÃ©fono fijo</dt>
+                          <dt>Teléfono fijo</dt>
                           <dd>{postulacion.telefonoFijoEstudiante}</dd>
                         </>
                       )}
@@ -444,7 +493,7 @@ export default function PostulacionDetalle() {
                       )}
                       {(postulacion.calleEstudiante || postulacion.nroCalleEstudiante) && (
                         <>
-                          <dt>DirecciÃ³n</dt>
+                          <dt>Dirección</dt>
                           <dd>
                             {postulacion.calleEstudiante} {postulacion.nroCalleEstudiante}
                             {postulacion.barrioEstudiante && `, ${postulacion.barrioEstudiante}`}
@@ -498,6 +547,7 @@ export default function PostulacionDetalle() {
                     <label style={{ display: "block", marginBottom: "0.5rem" }}>Fecha Inicio de Contrato</label>
                     <input 
                       type="date"
+                      min={tomorrowStr}
                       value={actionForm.fechaInicioContrato}
                       onChange={e => setActionForm(curr => ({ ...curr, fechaInicioContrato: e.target.value }))}
                       style={{ width: "100%", padding: "0.5rem", borderRadius: "4px", border: "1px solid #ccc" }}
@@ -509,6 +559,7 @@ export default function PostulacionDetalle() {
                     <input 
                       type="number"
                       min="1"
+                      max="24"
                       value={actionForm.duracionMeses}
                       onChange={e => setActionForm(curr => ({ ...curr, duracionMeses: e.target.value }))}
                       style={{ width: "100%", padding: "0.5rem", borderRadius: "4px", border: "1px solid #ccc" }}

@@ -136,7 +136,7 @@ CREATE TABLE Pasantia (
     cantidad_de_pasantes INT NOT NULL DEFAULT 1,
     fecha_publicacion DATE NOT NULL,
     fecha_caducidad DATE NOT NULL,
-    estado ENUM('PUBLICADA', 'FINALIZADA') NOT NULL DEFAULT 'PUBLICADA',
+    estado ENUM('PENDIENTE_DE_APROBACION', 'PUBLICADA', 'FINALIZADA') NOT NULL DEFAULT 'PENDIENTE_DE_APROBACION',
     email_contacto VARCHAR(100) NOT NULL,
     conocimientos TEXT,
     otros_requisitos TEXT,
@@ -238,7 +238,9 @@ INSERT INTO Usuario (username, email, password, id_rol, activo) VALUES
 ('amx_claro_user', 'rrhh@claro.com.ar', '$2a$10$XxM932luMMMgVuTyTCOaj.VqnTNK/yWtRy3dR7BUJuaqh76TE10gO', 3, TRUE), -- Contraseña: empresa123
 ('avenue_user', 'rocio.suarez@grupoquijada.com.ar', '$2a$10$XxM932luMMMgVuTyTCOaj.VqnTNK/yWtRy3dR7BUJuaqh76TE10gO', 3, TRUE), -- Contraseña: empresa123
 ('dayco_user', 'alfonsina.gioino@dayco.com', '$2a$10$XxM932luMMMgVuTyTCOaj.VqnTNK/yWtRy3dR7BUJuaqh76TE10gO', 3, TRUE), -- Contraseña: empresa123
-('hospital_privado_user', 'azul.merlo@hospitalprivado.com.ar', '$2a$10$XxM932luMMMgVuTyTCOaj.VqnTNK/yWtRy3dR7BUJuaqh76TE10gO', 3, TRUE); -- Contraseña: empresa123
+('hospital_privado_user', 'azul.merlo@hospitalprivado.com.ar', '$2a$10$XxM932luMMMgVuTyTCOaj.VqnTNK/yWtRy3dR7BUJuaqh76TE10gO', 3, TRUE), -- Contraseña: empresa123
+('estudiante2', 'maria.lopez@estudiantes.com', '$2a$10$NRCLtCsvTEz8F7u1JmX5K.M6aY7P7pgWOHuFLvLh7Lc0ZLCaIrat2', 2, TRUE), -- Contraseña: estudiante123
+('estudiante3', 'carlos.fernandez@estudiantes.com', '$2a$10$NRCLtCsvTEz8F7u1JmX5K.M6aY7P7pgWOHuFLvLh7Lc0ZLCaIrat2', 2, TRUE); -- Contraseña: estudiante123
 
 --
 -- Inserta datos de ejemplo para Carrera
@@ -259,7 +261,7 @@ INSERT INTO Carrera (nombre) VALUES
 INSERT INTO Empresa (nombre, ciudad, calle, nro_calle, piso, departamento, barrio, email, cuit, razon_social, id_usuario) VALUES
 ('BIOFARMA S.A', 'Córdoba', 'Bv. de los Polacos', 6446, NULL, NULL, 'Los Boulevares', 'rrhh@biofarmaweb.com.ar','30-76543210-3', 'BIOFARMA S.A.', 4),
 ('INDACOR S.A.', 'JUAREZ CELMAN', 'Ruta 9 norte km 721', NULL, NULL, NULL, NULL, 'aracelipenaflor@pollosindacor.com.ar', '33-12345678-9', 'INDACOR S.A.', 6),
-('Soc. de Beneficencia Hospital Italiano', 'Córdoba', 'Roma', 577, NULL, NULL, NULL, 'seleccion@hospital-italiano.org.ar', NULL, 'Soc. de Beneficencia Hospital Italiano', 3),
+('Soc. de Beneficencia Hospital Italiano', 'Córdoba', 'Roma', 577, NULL, NULL, NULL, 'seleccion@hospital-italiano.org.ar', NULL, 'Soc. de Beneficencia Hospital Italiano', 5),
 ('SOWIC S.A', 'Córdoba', 'Av. La Voz del Interior', 7000, NULL, NULL, 'Torre Miragolf Oeste', 'seleccion@sowic.com.ar', NULL, 'SOWIC S.A', 7),
 ('LOS MOLINOS SRL (ELECTROALEM)', 'Córdoba Capital', 'RN19 Ex Km 12', NULL, NULL, NULL, 'Malvinas Argentinas', 'rrhhelectroalem@gmail.com', NULL, 'LOS MOLINOS SRL', 8),
 ('HARRIAGUE Y ASOCIADOS SRL (Avenga)', 'Córdoba', NULL, NULL, NULL, NULL, 'Capitalinas', 'natalia.barrionuevo@avenga.com', NULL, 'HARRIAGUE Y ASOCIADOS SRL', 9),
@@ -278,7 +280,8 @@ INSERT INTO Empresa (nombre, ciudad, calle, nro_calle, piso, departamento, barri
 ('AMX ARGENTINA S.A. (CLARO ARGENTINA)', 'Córdoba', 'Av. Sabattini', 1417, NULL, NULL, NULL, 'rrhh@claro.com.ar', NULL, 'AMX ARGENTINA S.A.', 22),
 ('AVENUE SA', 'Córdoba', 'Avenida Castro barros', 1155, NULL, NULL, NULL, 'rocio.suarez@grupoquijada.com.ar', NULL, 'AVENUE SA', 23),
 ('Dayco Argentina S.A.', 'Córdoba', 'Juan R. Estomba', NULL, NULL, NULL, 'Parque Industrial Ferreyra', 'alfonsina.gioino@dayco.com', NULL, 'Dayco Argentina S.A.', 24),
-('Hospital Privado Universitario de Córdoba', 'Córdoba', 'Santa Rosa', 770, NULL, NULL, NULL, 'azul.merlo@hospitalprivado.com.ar', NULL, 'Hospital Privado Universitario de Córdoba', 25);
+('Hospital Privado Universitario de Córdoba', 'Córdoba', 'Santa Rosa', 770, NULL, NULL, NULL, 'azul.merlo@hospitalprivado.com.ar', NULL, 'Hospital Privado Universitario de Córdoba', 25),
+('Empresa Demo UTN', 'Córdoba', 'Maestro M. López', 100, NULL, NULL, 'Ciudad Universitaria', 'empresa1@empresas.com', '30-11223344-5', 'Empresa Demo UTN S.A.', 3);
 
 --
 -- Inserta datos de ejemplo para Contacto
@@ -314,14 +317,14 @@ INSERT INTO Contacto (nombre, apellido, email_responsable, telefono_responsable,
 -- Inserta datos de ejemplo para Estudiante
 --
 INSERT INTO Estudiante (dni, apellido, nombre, especialidad, nro_legajo, email, tel_celular, id_usuario, activo) VALUES
-('12345678', 'García', 'Juan', 'Ingeniería en Sistemas', 'L001', 'juan.garcia@estudiantes.com', '351-1234567', 2, TRUE);
+('12345678', 'García', 'Juan', 'Ingeniería en Sistemas', 'L001', 'estudiante1@estudiantes.com', '351-1234567', 2, TRUE);
 -- Estudiante 2
 INSERT INTO Estudiante (dni, apellido, nombre, especialidad, nro_legajo, email, tel_celular, id_usuario, activo)
-VALUES ('23456789', 'López', 'María', 'Ingeniería Industrial', 'L002', 'maria.lopez@estudiantes.com', '351-9876543', 2, TRUE);
+VALUES ('23456789', 'López', 'María', 'Ingeniería Industrial', 'L002', 'maria.lopez@estudiantes.com', '351-9876543', 26, TRUE);
 
 -- Estudiante 3
 INSERT INTO Estudiante (dni, apellido, nombre, especialidad, nro_legajo, email, tel_celular, id_usuario, activo)
-VALUES ('34567890', 'Fernández', 'Carlos', 'Ingeniería Mecánica', 'L003', 'carlos.fernandez@estudiantes.com', '351-4567890', 2, TRUE);
+VALUES ('34567890', 'Fernández', 'Carlos', 'Ingeniería Mecánica', 'L003', 'carlos.fernandez@estudiantes.com', '351-4567890', 27, TRUE);
 
 --
 -- Inserta datos de ejemplo para CV
@@ -341,7 +344,8 @@ INSERT INTO Pasantia (titulo, puesto_a_cubrir, ciudad, modalidad, asignacion_est
 ('Pasante IT', 'Pasante IT', 'Córdoba', 'Híbrida', 725888.0, 3, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'rrhh@claro.com.ar', 'Conocimientos de lenguaje de base de datos Oracle\nConocimientos en metodologías ágiles y DevOps\nConocimientos de Linux\nPoder dar soporte a ejecuciones realizadas por los usuarios que usan las herramientas de IC/DC\nInglés (nivel medio)', 'Simplicidad en tu forma de pensar y hacer\nVocación de servicio', 'OSDE 210', 19),
 ('Pasante de Garantía', 'Pasante de Garantía', 'Córdoba', 'Presencial', 712656.0, 2, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'rocio.suarez@grupoquijada.com.ar', 'Estudiantes que estén cursando 3ro o 4to año tendrían los conocimientos necesarios para poder desempeñarse en la posición', 'Manejo de Excel (Básico)', 'SWISS MEDICAL SMG 20', 20),
 ('Pasante en Seguridad y Ambiente', 'Pasante en Seguridad y Ambiente', 'Córdoba', 'Presencial', 473101.0, 1, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'alfonsina.gioino@dayco.com', 'Conocimiento Excel avanzado', NULL, NULL, 21),
-('Auxiliar de soporte técnico', 'Auxiliar de soporte técnico', 'Córdoba', 'Presencial', 532411.18, 1, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PUBLICADA', 'azul.merlo@hospitalprivado.com.ar', 'Conocimientos en reparación y armado de computadoras, redes, impresoras, entre otras. Buen manejo de Word y Excel.', NULL, 'Ninguno', 22);
+('Auxiliar de soporte técnico', 'Auxiliar de soporte técnico', 'Córdoba', 'Presencial', 532411.18, 1, DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 150 DAY), 'PENDIENTE_DE_APROBACION', 'azul.merlo@hospitalprivado.com.ar', 'Conocimientos en reparación y armado de computadoras, redes, impresoras, entre otras. Buen manejo de Word y Excel.', NULL, 'Ninguno', 22),
+('QA Automation Junior', 'QA Automation Junior', 'Córdoba', 'Híbrida', 60000.0, 1, CURRENT_DATE, DATE_ADD(CURRENT_DATE, INTERVAL 90 DAY), 'PENDIENTE_DE_APROBACION', 'rrhh@biofarmaweb.com.ar', 'Conocimientos básicos de testing automatizado, Java o JavaScript y SQL.', 'Estudiante avanzado de Ingeniería en Sistemas.', 'Capacitación continua', 1);
 
 --
 -- Inserta relaciones Pasantia-Carrera
@@ -354,7 +358,8 @@ INSERT INTO Pasantia_Carrera (id_pasantia, id_carrera) VALUES
 (4, 6), -- Pasante IT (AMX/CLARO) -> Ingeniería en Sistemas
 (5, 2), -- Pasante de Garantía (AVENUE) -> Ingeniería Industrial
 (5, 4), -- Pasante de Garantía (AVENUE) -> Ingeniería Mecánica
-(7, 6); -- Auxiliar de soporte técnico (Hospital Privado) -> Ingeniería en Sistemas
+(7, 6), -- Auxiliar de soporte técnico (Hospital Privado) -> Ingeniería en Sistemas
+(8, 6); -- QA Automation Junior (BIOFARMA) -> Ingeniería en Sistemas
 -- Nota: Pasante en Seguridad y Ambiente (Dayco) requiere "Tecnicatura en higiene y seguridad" que no existe en la tabla Carrera
 
 --
@@ -363,21 +368,21 @@ INSERT INTO Pasantia_Carrera (id_pasantia, id_carrera) VALUES
 -- Postulaciones para Estudiante 1 (Juan García)
 -- Esta postulación ahora está asociada con el CV de ejemplo (id_cv = 1)
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id, id_cv)
-VALUES ('2025-11-02', 'POSTULADO', 1, 1, 1);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 15 DAY), 'POSTULADO', 1, 1, 1);
 
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-05', 'POSTULADO', 2, 1);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 12 DAY), 'POSTULADO', 2, 1);
 
 -- Postulaciones para Estudiante 2 (María López)
 INSERT INTO Postulacion (fecha_postulacion, fecha_inicio_contrato, duracion_meses, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-08', '2025-12-01', 6, 'ACEPTADO', 3, 2);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 10 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 15 DAY), 6, 'ACEPTADO', 3, 2);
 
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-15', 'POSTULADO', 4, 2);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 7 DAY), 'POSTULADO', 4, 2);
 
 -- Postulaciones para Estudiante 3 (Carlos Fernández)
 INSERT INTO Postulacion (fecha_postulacion, fecha_inicio_contrato, duracion_meses, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-20', '2025-12-10', 12, 'ACEPTADO', 5, 3);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 6 DAY), DATE_ADD(CURRENT_DATE, INTERVAL 20 DAY), 12, 'ACEPTADO', 5, 3);
 
 INSERT INTO Postulacion (fecha_postulacion, estado, id_pasantia, estudiante_id)
-VALUES ('2025-11-25', 'FINALIZADA', 6, 3);
+VALUES (DATE_SUB(CURRENT_DATE, INTERVAL 3 DAY), 'FINALIZADA', 6, 3);

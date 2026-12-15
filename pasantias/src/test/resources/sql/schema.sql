@@ -147,7 +147,7 @@ CREATE TABLE Pasantia (
     cantidad_de_pasantes INT NOT NULL DEFAULT 1,
     fecha_publicacion DATE NOT NULL,
     fecha_caducidad DATE NOT NULL,
-    estado ENUM('PUBLICADA', 'FINALIZADA') NOT NULL DEFAULT 'PUBLICADA',
+    estado ENUM('PENDIENTE_DE_APROBACION', 'PUBLICADA', 'FINALIZADA') NOT NULL DEFAULT 'PENDIENTE_DE_APROBACION',
     email_contacto VARCHAR(100) NOT NULL,
     conocimientos TEXT,
     otros_requisitos TEXT,

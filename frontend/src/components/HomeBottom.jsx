@@ -26,7 +26,7 @@ export default function HomeBottom() {
       try {
         setLoading(true);
         setError("");
-        const res = await fetch(`${API}/pasantias`, {
+        const res = await fetch(`${API}/pasantias/publicadas`, {
           headers: { Accept: "application/json;charset=UTF-8" }
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);

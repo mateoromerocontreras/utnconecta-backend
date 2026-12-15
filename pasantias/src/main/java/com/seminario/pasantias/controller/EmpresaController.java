@@ -3,9 +3,12 @@ package com.seminario.pasantias.controller;
 import com.seminario.pasantias.entity.Empresa;
 import com.seminario.pasantias.dto.EmpresaRequest;
 import com.seminario.pasantias.response.GenericResponse;
+import com.seminario.pasantias.security.SecurityService;
 import com.seminario.pasantias.service.EmpresaService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
@@ -18,10 +21,22 @@ public class EmpresaController {
 	private static final String ES_OBLIGATORIO = " es obligatorio";
 
 	private final EmpresaService empresaService;
+	private final SecurityService securityService;
 
 	@Autowired
-	public EmpresaController(EmpresaService empresaService) {
+	public EmpresaController(EmpresaService empresaService, SecurityService securityService) {
 		this.empresaService = empresaService;
+		this.securityService = securityService;
+	}
+
+	private void validarPermisoSobreEmpresa(Empresa empresa) {
+		if (securityService.esAdministrador()) {
+			return;
+		}
+		var usuario = securityService.getUsuarioAutenticado();
+		if (empresa == null || empresa.getIdUsuario() == null || !empresa.getIdUsuario().equals(usuario.getIdUsuario())) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para modificar o eliminar esta empresa");
+		}
 	}
 
 	@GetMapping
@@ -99,10 +114,12 @@ public class EmpresaController {
 
 	@PutMapping("/{id}")
 	public void updateEmpresa(@PathVariable Integer id, @RequestBody EmpresaRequest request) {
+		Empresa existente = empresaService.getEmpresaById(id);
+		validarPermisoSobreEmpresa(existente);
 		Empresa empresa = new Empresa(id, request.getNombre(), request.getCiudad(), 
 			request.getCalle(), request.getNroCalle(), request.getPiso(), 
 			request.getDepartamento(), request.getBarrio(), request.getEmail(), 
-			request.getCuit(), request.getRazonSocial(), request.getContacto(), null);
+			request.getCuit(), request.getRazonSocial(), request.getContacto(), existente != null ? existente.getIdUsuario() : null);
 		empresaService.updateEmpresa(empresa);
 	}
 
@@ -117,8 +134,15 @@ public class EmpresaController {
 		}
 		
 		try {
+			Optional<Empresa> existenteOpt = empresaService.getEmpresaByCuit(cuit);
+			if (existenteOpt.isEmpty()) {
+				return fail(response, "Empresa no encontrada");
+			}
+			validarPermisoSobreEmpresa(existenteOpt.get());
 			empresaService.deleteEmpresaByCuit(cuit);
 			success(response);
+		} catch (ResponseStatusException e) {
+			fail(response, e.getReason());
 		} catch (Exception e) {
 			fail(response, e.getMessage());
 		}
@@ -127,6 +151,8 @@ public class EmpresaController {
 
 	@DeleteMapping("/{id}")
 	public void deleteEmpresa(@PathVariable Integer id) {
+		Empresa existente = empresaService.getEmpresaById(id);
+		validarPermisoSobreEmpresa(existente);
 		empresaService.deleteEmpresa(id);
 	}
 

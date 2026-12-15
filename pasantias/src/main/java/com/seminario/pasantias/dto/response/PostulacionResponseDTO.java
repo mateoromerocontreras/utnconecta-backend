@@ -19,6 +19,8 @@ public class PostulacionResponseDTO {
     private EstadoPostulacion estado;
     private String observaciones;
     private LocalDate fechaCreacion;
+    private Integer idCv;
+    private String nombreArchivoCv;
 
     // Campos desnormalizados
     private Integer idPasantia;

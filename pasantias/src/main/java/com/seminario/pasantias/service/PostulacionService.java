@@ -7,6 +7,7 @@ import com.seminario.pasantias.persistence.PostulacionMapper;
 import com.seminario.pasantias.persistence.EstudianteMapper;
 import com.seminario.pasantias.persistence.PasantiaMapper;
 import com.seminario.pasantias.persistence.EmpresaMapper;
+import com.seminario.pasantias.persistence.CvMapper;
 import com.seminario.pasantias.util.PostulacionMapperUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +35,7 @@ public class PostulacionService {
     private final PostulacionMapperUtil mapperUtil;
     private final UsuarioService usuarioService;
     private final NotificacionService notificacionService;
+    private final CvMapper cvMapper;
 
     @Autowired
     public PostulacionService(
@@ -42,7 +45,8 @@ public class PostulacionService {
             EmpresaMapper empresaMapper,
             PostulacionMapperUtil mapperUtil, 
             UsuarioService usuarioService,
-            NotificacionService notificacionService) {
+            NotificacionService notificacionService,
+            CvMapper cvMapper) {
         this.postulacionMapper = postulacionMapper;
         this.estudianteMapper = estudianteMapper;
         this.pasantiaMapper = pasantiaMapper;
@@ -50,6 +54,7 @@ public class PostulacionService {
         this.mapperUtil = mapperUtil;
         this.usuarioService = usuarioService;
         this.notificacionService = notificacionService;
+        this.cvMapper = cvMapper;
     }
 
     /**
@@ -73,6 +78,19 @@ public class PostulacionService {
         Estudiante estudiante = estudianteOpt.get();
         log.debug("Pasantía para postulación. idPasantia={}, estado={}", pasantia.getIdPasantia(), pasantia.getEstado());
 
+        // Validar ownership: si quien postula es ESTUDIANTE, solo puede postularse por sí mismo
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())) {
+            Optional<Usuario> usuarioActualOpt = usuarioService.findByUsername(auth.getName());
+            if (usuarioActualOpt.isPresent()) {
+                Usuario usuarioActual = usuarioActualOpt.get();
+                boolean esAdmin = usuarioActual.getRol() != null && "ADMINISTRADOR".equalsIgnoreCase(usuarioActual.getRol().getNombre());
+                if (!esAdmin && (estudiante.getIdUsuario() == null || !estudiante.getIdUsuario().equals(usuarioActual.getIdUsuario()))) {
+                    throw new SecurityException("No tienes permiso para postularte en nombre de otro estudiante");
+                }
+            }
+        }
+
         // TS-05 Cross-Career Guard: el estudiante solo puede postular a pasantías de su carrera/especialidad
         // La especialidad del estudiante se compara con los nombres de carreras habilitadas para la pasantía.
         if (estudiante.getEspecialidad() != null && !estudiante.getEspecialidad().isBlank()) {
@@ -87,6 +105,19 @@ public class PostulacionService {
         // Verificar que la pasantía esté en estado PUBLICADA
         if (pasantia.getEstado() != EstadoPasantia.PUBLICADA) {
             throw new IllegalStateException("La pasantía no está disponible para postulaciones. Estado actual: " + pasantia.getEstado());
+        }
+
+        // Verificar que la pasantía no haya caducado
+        if (pasantia.getFechaCaducidad() != null && pasantia.getFechaCaducidad().isBefore(LocalDate.now())) {
+            throw new IllegalStateException("La pasantía ha caducado y ya no acepta postulaciones");
+        }
+
+        // Validar CV adjunto (opcional)
+        if (request.getIdCv() != null) {
+            Optional<Cv> cvOpt = cvMapper.findById(request.getIdCv());
+            if (cvOpt.isEmpty() || !request.getIdEstudiante().equals(cvOpt.get().getIdEstudiante())) {
+                throw new IllegalArgumentException("El CV seleccionado no existe o no pertenece al estudiante");
+            }
         }
 
         // Verificar que el estudiante no haya postulado ya a esta pasantía
@@ -104,6 +135,7 @@ public class PostulacionService {
         postulacion.setPasantia(pasantia);
         postulacion.setEstudiante(estudiante);
         postulacion.setEstado(EstadoPostulacion.POSTULADO);
+        postulacion.setIdCv(request.getIdCv());
 
         // Insertar en BD
         postulacionMapper.insert(postulacion);
@@ -117,9 +149,11 @@ public class PostulacionService {
         }
 
         // Retornar con relaciones cargadas
-            return mapperUtil.entityToResponseDto(
+        PostulacionResponseDTO responseDto = mapperUtil.entityToResponseDto(
                 postulacionMapper.findByIdWithRelations(postulacion.getIdPostulacion()).orElseThrow()
         );
+        enriquecerNombreCv(responseDto);
+        return responseDto;
     }
 
     /**
@@ -259,6 +293,9 @@ public class PostulacionService {
 
         postulacion.setFechaInicioContrato(request.getFechaInicioContrato());
         postulacion.setDuracionMeses(request.getDuracionMeses());
+        if (request.getObservaciones() != null && !request.getObservaciones().isBlank()) {
+            postulacion.setObservaciones(request.getObservaciones());
+        }
         postulacion.setEstado(EstadoPostulacion.FINALIZADA);
         postulacionMapper.update(postulacion);
 
@@ -266,9 +303,18 @@ public class PostulacionService {
         Integer pasantiaId = postulacion.getPasantia().getIdPasantia();
         pasantiaMapper.updateEstado(pasantiaId, EstadoPasantia.FINALIZADA.name());
 
-        return mapperUtil.entityToResponseDto(
+        // Notificar al estudiante que la postulación pasó a FINALIZADA
+        if (postulacion.getEstudiante() != null && postulacion.getEstudiante().getIdUsuario() != null) {
+            String mensaje = "El estado de tu postulación para " + postulacion.getPasantia().getTitulo() +
+                             " ha cambiado a: " + EstadoPostulacion.FINALIZADA;
+            notificacionService.crearNotificacion(postulacion.getEstudiante().getIdUsuario(), mensaje);
+        }
+
+        PostulacionResponseDTO responseDto = mapperUtil.entityToResponseDto(
                 postulacionMapper.findByIdWithRelations(id).orElseThrow()
         );
+        enriquecerNombreCv(responseDto);
+        return responseDto;
     }
 
     /**
@@ -306,14 +352,21 @@ public class PostulacionService {
                 }
             }
             // Si el usuario es ESTUDIANTE, validar que la postulación sea suya
-            else if (postulacion.getEstudiante() != null && !postulacion.getEstudiante().getIdEstudiante().equals(usuario.getIdUsuario())) {
+            else if (postulacion.getEstudiante() != null &&
+                     (postulacion.getEstudiante().getIdUsuario() == null ||
+                      !postulacion.getEstudiante().getIdUsuario().equals(usuario.getIdUsuario()))) {
                 throw new SecurityException(
                     "No tienes permiso para ver esta postulación. Solo puedes ver tus propias postulaciones"
                 );
             }
         }
 
-        return mapperUtil.entityToDetalleDto(postulacion);
+        PostulacionDetalleDTO detalleDto = mapperUtil.entityToDetalleDto(postulacion);
+        if (detalleDto.getIdCv() != null && cvMapper != null) {
+            cvMapper.findById(detalleDto.getIdCv())
+                    .ifPresent(cv -> detalleDto.setNombreArchivoCv(cv.getNombreArchivo()));
+        }
+        return detalleDto;
     }
 
     /**
@@ -554,8 +607,16 @@ public class PostulacionService {
         dto.setEsEditable(
                 dto.getEstado() == EstadoPostulacion.POSTULADO
         );
+        enriquecerNombreCv(dto);
 
         return Optional.of(dto);
+    }
+
+    private void enriquecerNombreCv(PostulacionResponseDTO dto) {
+        if (dto != null && dto.getIdCv() != null && cvMapper != null) {
+            cvMapper.findById(dto.getIdCv())
+                    .ifPresent(cv -> dto.setNombreArchivoCv(cv.getNombreArchivo()));
+        }
     }
 
     /**

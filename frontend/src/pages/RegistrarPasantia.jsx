@@ -37,6 +37,7 @@ export default function RegistrarPasantia() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [fetchingPasantia, setFetchingPasantia] = useState(false);
+  const [pasantiaEstado, setPasantiaEstado] = useState(null);
 
   // Obtener empresa del usuario autenticado
   useEffect(() => {
@@ -97,7 +98,9 @@ export default function RegistrarPasantia() {
         }
 
         setEmpresaId(miEmpresa.idEmpresa);
-        setForm(f => ({ ...f, emailContacto: miEmpresa.email || "" }));
+        if (!isEditMode) {
+          setForm(f => ({ ...f, emailContacto: f.emailContacto || miEmpresa.email || "" }));
+        }
         
       } catch (err) {
         console.error(err);
@@ -109,7 +112,7 @@ export default function RegistrarPasantia() {
     };
 
     fetchEmpresaDelUsuario();
-  }, [id, navigate]);
+  }, [id, isEditMode, navigate]);
 
   // Si es modo edición, buscar pasantía
   useEffect(() => {
@@ -134,6 +137,11 @@ export default function RegistrarPasantia() {
               beneficios: data.beneficios || "",
               idsCarreras: data.carreras ? data.carreras.map(c => c.idCarrera) : []
             });
+            setPasantiaEstado(data.estado || null);
+            if (data.estado && data.estado !== "PENDIENTE_DE_APROBACION") {
+              setMessage("⚠️ Solo se pueden modificar pasantías pendientes de aprobación.");
+              setMessageType("error");
+            }
           }
         })
         .catch(err => console.error("Error cargando pasantia a editar", err))
@@ -198,6 +206,12 @@ export default function RegistrarPasantia() {
   const onSubmit = async (e) => {
     e.preventDefault();
 
+    if (isEditMode && pasantiaEstado && pasantiaEstado !== "PENDIENTE_DE_APROBACION") {
+      setMessage("⚠️ Solo se pueden modificar pasantías pendientes de aprobación.");
+      setMessageType("error");
+      return;
+    }
+
     // Validación de campos obligatorios
     if (!form.titulo) {
       setMessage("⚠️ El título es obligatorio.");
@@ -221,6 +235,19 @@ export default function RegistrarPasantia() {
     }
     if (!form.fechaCaducidad) {
       setMessage("⚠️ La fecha de caducidad es obligatoria.");
+      setMessageType("error");
+      return;
+    }
+    const todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      .toISOString()
+      .split("T")[0];
+    if (!isEditMode && form.fechaPublicacion < todayStr) {
+      setMessage("⚠️ La fecha de publicación no puede ser anterior a hoy.");
+      setMessageType("error");
+      return;
+    }
+    if (form.fechaCaducidad <= form.fechaPublicacion) {
+      setMessage("⚠️ La fecha de caducidad debe ser posterior a la fecha de publicación.");
       setMessageType("error");
       return;
     }
@@ -277,7 +304,7 @@ export default function RegistrarPasantia() {
       const data = await res.json();
 
       if (res.ok && (res.status === 201 || res.status === 200)) {
-        setMessage(isEditMode ? "✅ ¡Pasantía actualizada con éxito!" : "✅ ¡Pasantía publicada con éxito! Ya es visible para los estudiantes.");
+        setMessage(isEditMode ? "✅ ¡Pasantía actualizada con éxito!" : "✅ ¡Pasantía registrada con éxito! Quedó pendiente de aprobación por el administrador.");
         setMessageType("success");
         
         if (isEditMode) {
@@ -330,7 +357,7 @@ export default function RegistrarPasantia() {
 
   if (loading || fetchingPasantia) {
     return (
-      <section className="pasantia-hero" style={{ backgroundImage: "url('/i.jpg')" }}>
+      <section className="pasantia-hero">
         <div className="pasantia-card">
           <p className="loading-message">Cargando información...</p>
         </div>
@@ -340,7 +367,7 @@ export default function RegistrarPasantia() {
 
   if (!empresaId) {
     return (
-      <section className="pasantia-hero" style={{ backgroundImage: "url('/i.jpg')" }}>
+      <section className="pasantia-hero">
         <div className="pasantia-card">
           {message && (
             <div className={`alert alert-${messageType}`} role="alert">
@@ -351,7 +378,7 @@ export default function RegistrarPasantia() {
             <button
               type="button"
               className="btn cancelar"
-              onClick={() => (window.location.href = "/")}
+              onClick={() => navigate("/")}
             >
               Volver al inicio
             </button>
@@ -364,8 +391,7 @@ export default function RegistrarPasantia() {
   return (
     <section
       className="pasantia-hero"
-      style={{ backgroundImage: "url('/i.jpg')" }}
-      aria-label="Fondo oficinas"
+      aria-label="Formulario de pasantía"
     >
       <div className="pasantia-card">
         <h2 className="pasantia-title">
@@ -446,6 +472,7 @@ export default function RegistrarPasantia() {
               id="fechaPublicacion"
               name="fechaPublicacion"
               value={form.fechaPublicacion}
+              min={isEditMode ? undefined : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0]}
               onChange={onChange}
               required
             />
@@ -458,6 +485,7 @@ export default function RegistrarPasantia() {
               id="fechaCaducidad"
               name="fechaCaducidad"
               value={form.fechaCaducidad}
+              min={form.fechaPublicacion || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0]}
               onChange={onChange}
               required
             />

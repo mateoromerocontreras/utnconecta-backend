@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import "../styles/registrar-estudiante.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/, "");
@@ -21,6 +21,7 @@ export default function RegistrarEstudiante() {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [registerError, setRegisterError] = useState("");
+  const [registerSuccess, setRegisterSuccess] = useState("");
   const navigate = useNavigate();
 
   function validate(values) {
@@ -85,6 +86,7 @@ export default function RegistrarEstudiante() {
     const e = validate(form);
     setErrors(e);
     setRegisterError("");
+    setRegisterSuccess("");
     
     if (Object.keys(e).length) return;
 
@@ -107,29 +109,43 @@ export default function RegistrarEstudiante() {
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (!response.ok || !data.token) {
+      if (!response.ok) {
         setRegisterError(data.message || "Error al crear la cuenta");
         return;
       }
 
-      // Guardar token y datos del usuario en localStorage
-      localStorage.setItem("authToken", data.token);
-      localStorage.setItem(
-        "userInfo",
-        JSON.stringify({
-          username: data.username,
-          email: data.email,
-          rol: data.rol
-        })
-      );
+      if (data.token) {
+        // Si el backend retorna token directo, iniciar sesión automáticamente
+        localStorage.setItem("authToken", data.token);
+        localStorage.setItem(
+          "userInfo",
+          JSON.stringify({
+            username: data.username,
+            email: data.email,
+            rol: data.rol
+          })
+        );
+        window.dispatchEvent(new Event("auth-change"));
+        navigate("/perfil/completar", { replace: true });
+        return;
+      }
 
-      // Disparar evento de cambio de autenticación
-      window.dispatchEvent(new Event("auth-change"));
-      
-      // Redirigir a completar perfil
-      navigate("/perfil/completar", { replace: true });
+      // Registro exitoso pendiente de confirmación de email
+      setRegisterSuccess(
+        data.message || "Registro exitoso. Revisa tu correo para confirmar la cuenta."
+      );
+      setForm({
+        nombre: "",
+        apellido: "",
+        dni: "",
+        telCelular: "",
+        email: "",
+        password: "",
+        confirmPassword: "",
+        acceptTerms: false
+      });
       
     } catch (error) {
       console.error("Error de registro:", error);
@@ -150,6 +166,25 @@ export default function RegistrarEstudiante() {
 
           <form onSubmit={handleSubmit} className="register-form" noValidate>
             {registerError && <div className="register-error">{registerError}</div>}
+            {registerSuccess && (
+              <div
+                className="register-success"
+                style={{
+                  backgroundColor: "#dcfce7",
+                  color: "#166534",
+                  border: "1px solid #86efac",
+                  borderRadius: "8px",
+                  padding: "12px 14px",
+                  marginBottom: "12px",
+                  fontSize: "0.95rem"
+                }}
+              >
+                {registerSuccess}{" "}
+                <Link to="/login" className="link" style={{ fontWeight: 600 }}>
+                  Ir al inicio de sesión
+                </Link>
+              </div>
+            )}
 
             <div className="form-row">
               <div className={`field ${errors.nombre ? "has-error" : ""}`}>
@@ -287,13 +322,13 @@ export default function RegistrarEstudiante() {
                 />
                 <span>
                   Acepto los{" "}
-                  <a href="#" className="link" onClick={(e) => e.preventDefault()}>
+                  <Link to="/terminos-y-condiciones" target="_blank" rel="noreferrer" className="link">
                     términos y condiciones
-                  </a>{" "}
+                  </Link>{" "}
                   y las{" "}
-                  <a href="#" className="link" onClick={(e) => e.preventDefault()}>
+                  <Link to="/politica-de-privacidad" target="_blank" rel="noreferrer" className="link">
                     políticas de privacidad
-                  </a>
+                  </Link>
                 </span>
               </label>
               {errors.acceptTerms && <div className="error">{errors.acceptTerms}</div>}

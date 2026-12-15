@@ -79,14 +79,14 @@ class PasantiasIT {
                 )
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.codigo").value(0))
-                .andExpect(jsonPath("$.data.estado").value("PUBLICADA"))
+                .andExpect(jsonPath("$.data.estado").value("PENDIENTE_DE_APROBACION"))
                 .andReturn();
 
         Integer createdId = extractDataIdAsInt(result);
         assertThat(createdId).isNotNull();
 
         Pasantia created = pasantiaMapper.findById(createdId).orElseThrow();
-        assertThat(created.getEstado()).isEqualTo(EstadoPasantia.PUBLICADA);
+        assertThat(created.getEstado()).isEqualTo(EstadoPasantia.PENDIENTE_DE_APROBACION);
         assertThat(created.getEmpresa()).isNotNull();
         assertThat(created.getEmpresa().getIdEmpresa()).isEqualTo(1);
     }
@@ -435,6 +435,69 @@ class PasantiasIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codigo").value(0))
                 .andExpect(jsonPath("$.data.estado").value("ACEPTADO"));
+    }
+
+    @Test
+    void TS_14_pendingInternshipFlow_createWithZeroStipend_editPending_adminApproves_blocksEditAfterPublish() throws Exception {
+        PasantiaRequestDTO createRequest = new PasantiaRequestDTO();
+        createRequest.setTitulo("Pasante IT telecomunicaciones");
+        createRequest.setPuestoACubrir("Desarrollador Junior");
+        createRequest.setCiudad("Córdoba");
+        createRequest.setModalidad("Híbrida");
+        createRequest.setAsignacionEstimulo(0f);
+        createRequest.setCantidadDePasantes(3);
+        createRequest.setFechaPublicacion(LocalDate.now().plusDays(1));
+        createRequest.setFechaCaducidad(LocalDate.now().plusDays(30));
+        createRequest.setIdEmpresa(1);
+        createRequest.setIdsCarreras(List.of(6, 4));
+        createRequest.setEmailContacto("rrhh@biofarmaweb.com.ar");
+
+        // 1) Empresa crea pasantía con asignación 0 -> PENDIENTE_DE_APROBACION
+        MvcResult createRes = mockMvc.perform(
+                        post("/pasantias/registrar")
+                                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("biofarma_user").roles("EMPRESA"))
+                                .contentType("application/json")
+                                .content(Objects.requireNonNull(objectMapper.writeValueAsString(createRequest)))
+                )
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo").value(0))
+                .andExpect(jsonPath("$.data.estado").value("PENDIENTE_DE_APROBACION"))
+                .andReturn();
+
+        Integer pasantiaId = extractDataIdAsInt(createRes);
+        assertThat(pasantiaId).isNotNull();
+
+        // 2) Empresa puede editar mientras está PENDIENTE_DE_APROBACION
+        createRequest.setTitulo("Pasante IT telecomunicaciones v2");
+        mockMvc.perform(
+                        put("/pasantias/{id}", pasantiaId)
+                                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("biofarma_user").roles("EMPRESA"))
+                                .contentType("application/json")
+                                .content(Objects.requireNonNull(objectMapper.writeValueAsString(createRequest)))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value(0))
+                .andExpect(jsonPath("$.data.titulo").value("Pasante IT telecomunicaciones v2"));
+
+        // 3) Admin aprueba la pasantía -> PUBLICADA
+        mockMvc.perform(
+                        put("/pasantias/{id}/aprobar", pasantiaId)
+                                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMINISTRADOR"))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value(0))
+                .andExpect(jsonPath("$.data.estado").value("PUBLICADA"));
+
+        // 4) Empresa ya NO puede editar una pasantía PUBLICADA
+        createRequest.setTitulo("Intento post publicacion");
+        mockMvc.perform(
+                        put("/pasantias/{id}", pasantiaId)
+                                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("biofarma_user").roles("EMPRESA"))
+                                .contentType("application/json")
+                                .content(Objects.requireNonNull(objectMapper.writeValueAsString(createRequest)))
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value(-1));
     }
 
     private Integer extractDataIdAsInt(MvcResult result) throws Exception {
